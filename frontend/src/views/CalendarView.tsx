@@ -383,7 +383,7 @@ export default function CalendarView() {
             </>
           )}
         </div>
-        <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2 overflow-x-auto max-sm:basis-full max-sm:order-last">
+        <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2 overflow-x-auto phone:basis-full phone:order-last">
           <CalendarRemoteToggles />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   format,
   startOfWeek,
@@ -67,6 +67,17 @@ export default function MonthView({
   const focusMonth = addDays(weekStart, 14);
   const [dayModalKey, setDayModalKey] = useState<string | null>(null);
   const isPhone = useIsPhone();
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [cellH, setCellH] = useState(0);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setCellH(el.clientHeight / 4));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isPhone]);
+  // header (44) + one chip (44) + "View all" row (44) + gaps
+  const roomForChipWithViewAll = cellH >= 148;
 
   const days = useMemo(
     () => Array.from({ length: 28 }, (_, i) => addDays(new Date(weekStartTs), i)),
@@ -119,13 +130,14 @@ export default function MonthView({
       </div>
 
       {/* 4-week grid that fills the available height; each day scrolls internally */}
-      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-4 gap-1 sm:gap-2">
+      <div ref={gridRef} className="grid min-h-0 flex-1 grid-cols-7 grid-rows-4 gap-1 sm:gap-2">
         {days.map((d) => {
           const dayKey = format(d, "yyyy-MM-dd");
           const dayEvents = eventsByDay.get(dayKey) ?? [];
           // Cells are short: when there are more than MAX_PREVIEW_EVENTS events, show none and let the
           // full-width "View all N" row stand in, so no chip can ever paint under it.
-          const visibleEvents = dayEvents.length > MAX_PREVIEW_EVENTS ? [] : dayEvents;
+          const visibleEvents =
+            dayEvents.length > MAX_PREVIEW_EVENTS ? (roomForChipWithViewAll ? dayEvents.slice(0, 1) : []) : dayEvents;
           const overflowCount = dayEvents.length > MAX_PREVIEW_EVENTS ? dayEvents.length : 0;
           const isCurrentMonth = isSameMonth(d, focusMonth);
           const today = isToday(d);

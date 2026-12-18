@@ -17,6 +17,8 @@ export default {
       "tablet-md": "1024px",
       "tablet-lg": "1280px",
       mobile: { max: "767px" },
+      /** Phones (<640px). Custom screens with object values disable built-in `max-*` variants. */
+      phone: { max: "639px" },
     },
     extend: {
       colors: {
