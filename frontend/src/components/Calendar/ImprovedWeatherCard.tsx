@@ -365,24 +365,29 @@ export default function ImprovedWeatherCard({
       className={`relative isolate overflow-hidden rounded-2xl border border-white/10 text-white shadow-skydark ${className}`}
       style={{ backgroundColor: "#0B1A33" }}
     >
-      {/* Full-card photo background only in expanded/full mode. Compact mode keeps a plain
-          panel so the ONE photo on screen is the uncropped one on the right. */}
+      {/* Full-bleed photo background for both modes (compact hero: family-band crop;
+          expanded card: center crop). Img layer avoids blank CSS background repaints
+          after lazy calendar remount in Chromium/WebKit. */}
+      <img
+        src={photoSrc}
+        alt=""
+        aria-hidden
+        decoding="async"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[center_38%]"
+      />
       {showFull ? (
-        <>
-          {/* Img layer avoids blank CSS background repaints after lazy calendar remount in Chromium/WebKit. */}
-          <img
-            src={backgroundImageUrl || weatherCardBackgroundUrl}
-            alt=""
-            aria-hidden
-            decoding="async"
-            className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[center_38%]"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-slate-950/50"
-          />
-        </>
-      ) : null}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-slate-950/50"
+        />
+      ) : (
+        /* Compact hero: light gradient only over the left ~55% so the family behind
+           the weather text stays visible; tiles carry their own chip backgrounds. */
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 left-0 z-0 w-[55%] bg-gradient-to-r from-slate-950/70 via-slate-950/35 to-transparent"
+        />
+      )}
       {showFull ? (
       <div className="relative z-10 flex flex-col gap-2 p-3">
         {compact && (
@@ -448,8 +453,8 @@ export default function ImprovedWeatherCard({
       </div>
       ) : (
       <div className="relative z-10 flex h-[130px] items-stretch xl:h-[180px]">
-        {/* Left: current conditions + 7-day tiles spread across the free width */}
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3">
+        {/* Left: current conditions + 7-day tiles over the photo; right side stays photo. */}
+        <div className="flex w-full max-w-[900px] min-w-0 flex-col justify-between gap-2 p-3">
           <button
             type="button"
             data-compact
@@ -517,21 +522,21 @@ export default function ImprovedWeatherCard({
             ))}
           </ul>
         </div>
-        {/* Right: full cover photo, uncropped at its natural 2.85:1 aspect */}
+        {/* Small unobtrusive control opening the uncropped full photo (lightbox). */}
         <button
           type="button"
+          data-compact
           onClick={() => setLightboxOpen(true)}
-          aria-label="Open family photo full size"
-          className="h-full w-auto shrink-0 overflow-hidden rounded-r-2xl bg-slate-950/40 transition-opacity hover:opacity-90"
-          style={{ aspectRatio: "1920 / 674" }}
+          aria-label="View full family photo"
+          title="View full family photo"
+          className="absolute bottom-2 right-2 z-20 flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/40 text-white/75 backdrop-blur-sm transition-colors hover:bg-slate-950/60 hover:text-white"
         >
-          <img
-            src={photoSrc}
-            alt="Family photo"
-            decoding="async"
-            draggable={false}
-            className="h-full w-full object-contain"
-          />
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M15 3h6v6" />
+            <path d="M9 21H3v-6" />
+            <path d="M21 3l-7 7" />
+            <path d="M3 21l7-7" />
+          </svg>
         </button>
       </div>
       )}
