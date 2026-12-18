@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import binascii
 import re
-import shutil
 import uuid
 from collections.abc import Iterable
 from pathlib import Path
@@ -27,8 +26,38 @@ _MIME_TO_EXT = {
     "image/png": ".png",
     "image/gif": ".gif",
     "image/webp": ".webp",
-    "image/svg+xml": ".svg",
 }
+
+_JPEG_MAGIC = b"\xff\xd8\xff"
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+_GIF_MAGIC_87 = b"GIF87a"
+_GIF_MAGIC_89 = b"GIF89a"
+
+
+def _detect_image_mime(data: bytes) -> str | None:
+    """Detect the image MIME type from leading magic bytes."""
+    if data.startswith(_JPEG_MAGIC):
+        return "image/jpeg"
+    if data.startswith(_PNG_MAGIC):
+        return "image/png"
+    if data.startswith((_GIF_MAGIC_87, _GIF_MAGIC_89)):
+        return "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _normalize_mime_type(mime_type: str) -> str:
+    """Lowercase and canonicalize a declared image MIME type."""
+    mime_type = mime_type.lower()
+    if mime_type == "image/jpg":
+        return "image/jpeg"
+    return mime_type
+
+
+def _mime_matches_bytes(mime_type: str, data: bytes) -> bool:
+    """Return whether decoded bytes match the declared image MIME type."""
+    return _detect_image_mime(data) == _normalize_mime_type(mime_type)
 
 
 def get_calendar_media_dir(hass: HomeAssistant) -> Path:
@@ -68,7 +97,7 @@ def save_data_url_to_media(
     if not match:
         raise ValueError("Unsupported image payload. Expected data URL.")
 
-    mime_type = match.group("mime").lower()
+    mime_type = _normalize_mime_type(match.group("mime"))
     encoded = match.group("data")
     # Reject oversized payloads before decoding to limit memory use.
     if len(encoded) > (MAX_UPLOAD_BYTES * 4) // 3 + 16:
@@ -80,7 +109,10 @@ def save_data_url_to_media(
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise ValueError(f"Image is too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
 
-    suffix = _extension_for(mime_type, filename_hint)
+    suffix = _extension_for(mime_type)
+    if not _mime_matches_bytes(mime_type, raw_bytes):
+        raise ValueError("Image data does not match the declared image type.")
+
     filename = f"{uuid.uuid4().hex}{suffix}"
     media_dir = ensure_calendar_media_dir(hass)
     file_path = media_dir / filename
@@ -91,12 +123,43 @@ def save_data_url_to_media(
 def copy_file_to_media(
     hass: HomeAssistant, source_path: Path, filename_hint: str | None = None
 ) -> str:
-    """Copy a source image file into media storage and return media URL."""
-    suffix = source_path.suffix or _extension_for(None, filename_hint)
-    filename = f"{uuid.uuid4().hex}{suffix.lower()}"
+    """Copy a source image file into media storage and return media URL.
+
+    The source must live inside an allowed media root and its bytes must be a
+    supported image type. The stored extension is derived only from the detected
+    image type, never from the source filename.
+    """
+    try:
+        resolved_source = source_path.resolve()
+    except (OSError, ValueError) as err:
+        raise ValueError("Could not resolve source image path.") from err
+
+    allowed_roots = list(_iter_media_roots(hass))
+    if not any(resolved_source.is_relative_to(root) for root in allowed_roots):
+        raise ValueError("Source file is outside the allowed media directories.")
+
+    try:
+        stat = resolved_source.stat()
+    except OSError as err:
+        raise ValueError("Could not read source image file.") from err
+    if stat.st_size > MAX_UPLOAD_BYTES:
+        raise ValueError(f"Image is too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+
+    try:
+        raw_bytes = resolved_source.read_bytes()
+    except OSError as err:
+        raise ValueError("Could not read source image file.") from err
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise ValueError(f"Image is too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+
+    mime_type = _detect_image_mime(raw_bytes)
+    if mime_type is None:
+        raise ValueError("Unsupported image type.")
+    suffix = _extension_for(mime_type)
+    filename = f"{uuid.uuid4().hex}{suffix}"
     media_dir = ensure_calendar_media_dir(hass)
     destination = media_dir / filename
-    shutil.copy2(source_path, destination)
+    destination.write_bytes(raw_bytes)
     return _to_media_url(filename)
 
 
@@ -156,15 +219,17 @@ def to_media_source_url(file_path_or_url: str) -> str:
     return raw
 
 
-def _extension_for(mime_type: str | None, filename_hint: str | None) -> str:
-    """Pick file extension from mime type or filename hint."""
-    if filename_hint:
-        suffix = Path(filename_hint).suffix
-        if suffix:
-            return suffix.lower()
+def _extension_for(mime_type: str | None, filename_hint: str | None = None) -> str:
+    """Return the extension for a validated image MIME type.
+
+    The filename hint is accepted for compatibility but intentionally ignored so
+    a client-controlled filename can never influence the stored extension.
+    """
     if mime_type:
-        return _MIME_TO_EXT.get(mime_type, ".bin")
-    return ".bin"
+        suffix = _MIME_TO_EXT.get(mime_type.lower())
+        if suffix:
+            return suffix
+    raise ValueError("Unsupported image type.")
 
 
 def _iter_media_roots(hass: HomeAssistant) -> Iterable[Path]:

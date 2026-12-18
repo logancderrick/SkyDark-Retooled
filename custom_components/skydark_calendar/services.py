@@ -667,28 +667,29 @@ async def async_setup_services(hass: HomeAssistant) -> None:
     async def upload_photo(call: ServiceCall) -> None:
         """Copy a photo into HA media storage and register it."""
         if DOMAIN not in hass.data:
-            return
+            raise HomeAssistantError("Skydark integration is not loaded")
         db = hass.data[DOMAIN].get("db")
         if not db:
-            return
+            raise HomeAssistantError("Skydark database is not ready")
 
         file_path_raw = call.data["file_path"]
 
-        allowed_roots = _get_allowed_photo_source_roots(hass)
-        try:
+        def _resolve_and_validate() -> Path:
+            allowed_roots = _get_allowed_photo_source_roots(hass)
             resolved_path = Path(file_path_raw).resolve()
             if not any(resolved_path.is_relative_to(root) for root in allowed_roots):
-                _LOGGER.warning(
-                    "upload_photo: rejected file_path '%s' outside allowed roots",
-                    file_path_raw,
-                )
-                return
+                raise ValueError("outside allowed roots")
             if not resolved_path.is_file():
-                _LOGGER.warning("upload_photo: file does not exist '%s'", file_path_raw)
-                return
+                raise ValueError("not a file")
+            return resolved_path
+
+        try:
+            resolved_path = await hass.async_add_executor_job(_resolve_and_validate)
         except (ValueError, OSError) as e:
-            _LOGGER.warning("upload_photo: invalid file_path '%s': %s", file_path_raw, e)
-            return
+            _LOGGER.warning(
+                "upload_photo: rejected file_path '%s': %s", file_path_raw, e
+            )
+            raise HomeAssistantError("Photo upload source is not allowed.") from e
 
         try:
             media_url = await hass.async_add_executor_job(
@@ -708,6 +709,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             )
         except Exception as e:
             _LOGGER.exception("upload_photo failed: %s", e)
+            raise HomeAssistantError("Failed to upload photo.") from e
 
     async def add_list_item(call: ServiceCall) -> None:
         """Add item to a list."""
@@ -854,12 +856,12 @@ async def async_setup_services(hass: HomeAssistant) -> None:
 def _copy_photo_to_media_storage(hass: HomeAssistant, source_path: Path) -> str:
     """Copy a source image into /media/Calendar Images and return HA media URL."""
     ensure_calendar_media_dir(hass)
-    return copy_file_to_media(hass, source_path, filename_hint=source_path.name)
+    return copy_file_to_media(hass, source_path)
 
 
 def _get_allowed_photo_source_roots(hass: HomeAssistant) -> list[Path]:
-    """Return trusted roots for upload_photo source files."""
-    roots = {Path(hass.config.config_dir).resolve()}
+    """Return trusted media roots for upload_photo source files."""
+    roots: set[Path] = set()
     media_dirs = getattr(hass.config, "media_dirs", None) or {}
     for root in media_dirs.values():
         roots.add(Path(root).resolve())

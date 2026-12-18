@@ -31,11 +31,48 @@ def _load(name: str, path: Path):
 def _install_stubs() -> None:
     if "homeassistant" not in sys.modules:
         ha = types.ModuleType("homeassistant")
+
         core = types.ModuleType("homeassistant.core")
         core.HomeAssistant = type("HomeAssistant", (), {})
+        core.ServiceCall = type("ServiceCall", (), {})
+
+        exceptions = types.ModuleType("homeassistant.exceptions")
+        exceptions.HomeAssistantError = type("HomeAssistantError", (Exception,), {})
+
+        helpers = types.ModuleType("homeassistant.helpers")
+        cv = types.ModuleType("homeassistant.helpers.config_validation")
+        cv.string = object()
+        cv.datetime = object()
+        cv.boolean = object()
+        cv.ensure_list = object()
+        helpers.config_validation = cv
+
         ha.core = core
+        ha.exceptions = exceptions
+        ha.helpers = helpers
+
         sys.modules["homeassistant"] = ha
         sys.modules["homeassistant.core"] = core
+        sys.modules["homeassistant.exceptions"] = exceptions
+        sys.modules["homeassistant.helpers"] = helpers
+        sys.modules["homeassistant.helpers.config_validation"] = cv
+
+    if "voluptuous" not in sys.modules:
+        vol = types.ModuleType("voluptuous")
+
+        class _Marker:
+            def __init__(self, *args, **kwargs):
+                pass
+
+        vol.Schema = lambda *args, **kwargs: _Marker()
+        vol.Required = lambda *args, **kwargs: _Marker()
+        vol.Optional = lambda *args, **kwargs: _Marker()
+        vol.All = lambda *args, **kwargs: _Marker()
+        vol.Any = lambda *args, **kwargs: _Marker()
+        vol.Coerce = lambda *args, **kwargs: _Marker()
+        vol.Range = lambda *args, **kwargs: _Marker()
+        vol.PREVENT_EXTRA = object()
+        sys.modules["voluptuous"] = vol
 
     if PKG_NAME not in sys.modules:
         pkg = types.ModuleType(PKG_NAME)
@@ -44,12 +81,14 @@ def _install_stubs() -> None:
         _load(f"{PKG_NAME}.const", PKG_DIR / "const.py")
         _load(f"{PKG_NAME}.database", PKG_DIR / "database.py")
         _load(f"{PKG_NAME}.photo_media", PKG_DIR / "photo_media.py")
+        _load(f"{PKG_NAME}.services", PKG_DIR / "services.py")
 
 
 _install_stubs()
 
 database = sys.modules[f"{PKG_NAME}.database"]
 photo_media = sys.modules[f"{PKG_NAME}.photo_media"]
+services = sys.modules[f"{PKG_NAME}.services"]
 
 
 @pytest.fixture()

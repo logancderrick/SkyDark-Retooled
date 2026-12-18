@@ -75,7 +75,11 @@ class SkydarkPhotoView(HomeAssistantView):
             )
             return web.Response(status=404)
 
-        return web.FileResponse(candidate)
+        headers = {
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        }
+        return web.FileResponse(candidate, headers=headers)
 
 
 def _extract_filename(raw: str) -> str | None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -148,8 +149,12 @@ def test_photo_media_saves_valid_payload(tmp_path):
     hass = SimpleNamespace(
         config=SimpleNamespace(media_dirs={"local": str(tmp_path)}, path=lambda *p: str(tmp_path.joinpath(*p)))
     )
-    url = photo_media.save_data_url_to_media(hass, "data:image/png;base64,aGVsbG8=")
+    png_b64 = (
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    url = photo_media.save_data_url_to_media(hass, f"data:image/png;base64,{png_b64}")
     assert url.startswith("/media/local/Calendar%20Images/")
     saved = list((tmp_path / "Calendar Images").iterdir())
     assert len(saved) == 1
-    assert saved[0].read_bytes() == b"hello"
+    assert saved[0].suffix == ".png"
+    assert saved[0].read_bytes() == base64.b64decode(png_b64)
