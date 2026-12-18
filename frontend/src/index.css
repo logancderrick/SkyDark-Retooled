@@ -72,6 +72,18 @@ body {
   display: none;
 }
 
+/* Wall/TV type scaling: rem-based sizes grow on large screens; px micro-sizes are remapped to rem
+   so chips, precip pills and day numbers stay legible at distance. 1280x800 and phones are unchanged. */
+.text-\[10px\] { font-size: 0.625rem; }
+.text-\[11px\] { font-size: 0.6875rem; }
+.text-\[12px\] { font-size: 0.75rem; }
+@media (min-width: 1536px) {
+  html { font-size: 18px; }
+}
+@media (min-width: 1920px) {
+  html { font-size: 21px; }
+}
+
 /* Touch targets: at least 44×44pt, but never shrink below label width (min-width: 44px alone caused flex clipping). */
 button:not([data-compact]),
 a:not([data-compact]),
@@ -92,6 +104,20 @@ a[data-compact],
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Compact controls keep their visual size but get an invisible >=44px hit area. */
+button[data-compact],
+a[data-compact],
+[role="button"][data-compact] {
+  position: relative;
+}
+button[data-compact]::after,
+a[data-compact]::after,
+[role="button"][data-compact]::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2));
 }
 
 @layer components {

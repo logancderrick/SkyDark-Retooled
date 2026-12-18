@@ -261,10 +261,10 @@ export default function SettingsView() {
   }
 
   return (
-    <div className="h-full flex bg-skydark-bg">
+    <div className="h-full min-h-0 flex bg-skydark-bg">
       <SettingsSidebar activeId={activeSection} onSelect={setActiveSection} />
 
-      <div className="flex-1 min-w-0 py-4 sm:py-6 px-4 sm:px-8 overflow-auto">
+      <div className="relative flex-1 min-w-0 min-h-0 py-4 sm:py-6 px-4 sm:px-8 pb-20 overflow-y-auto [scrollbar-width:thin] [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]">
         {activeSection === "general" && (
           <>
             <h2 className="text-xl font-semibold text-skydark-text mb-6">General</h2>
@@ -310,7 +310,7 @@ export default function SettingsView() {
                             setMemberToDelete({ id: m.id, name: m.name });
                           }}
                           disabled={members.length <= 1}
-                          className="p-1.5 rounded-lg hover:bg-red-50 text-skydark-text-secondary hover:text-red-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-skydark-text-secondary"
+                          className="p-2.5 rounded-lg hover:bg-red-50 text-skydark-text-secondary hover:text-red-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-skydark-text-secondary"
                           aria-label={`Delete ${m.name}`}
                           title={members.length <= 1 ? "At least one profile is required" : `Delete ${m.name}`}
                         >

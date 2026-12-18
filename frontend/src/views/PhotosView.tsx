@@ -6,6 +6,8 @@ import { loadHaImageAsBlobUrl } from "../lib/loadHaImageBlob";
 import { haMediaImgSrc } from "../lib/haMediaImgUrl";
 import { getWeatherIcon, useWeatherData } from "../hooks/useWeeklyWeather";
 import { fileToCompressedDataUrl } from "../lib/imageUpload";
+import { isSkydarkDemo } from "../lib/demoMode";
+import { DEMO_PHOTOS } from "../dev/demoSkydarkData";
 import CalendarCameraPreview from "../components/Calendar/CalendarCameraPreview";
 
 type PhotoItem = {
@@ -56,7 +58,12 @@ export default function PhotosView() {
   const sleepBlobUrlRef = useRef<string | null>(null);
 
   const loadPhotos = useCallback(async () => {
-    if (!conn) return;
+    if (!conn) {
+      if (isSkydarkDemo) {
+        setPhotos(normalizePhotos(DEMO_PHOTOS).map((p) => ({ ...p, displayUrl: p.rawUrl })));
+      }
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -207,7 +214,7 @@ export default function PhotosView() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-skydark-text">Photos</h2>
         <div className="flex items-center gap-2">
-          <label className="btn-secondary cursor-pointer">
+          <label className="btn-secondary min-h-[44px] cursor-pointer">
             Upload photos
             <input type="file" accept="image/*" multiple className="hidden" onChange={handleUpload} />
           </label>
@@ -215,7 +222,8 @@ export default function PhotosView() {
             type="button"
             onClick={startSleep}
             disabled={photos.length === 0}
-            className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+            title={photos.length === 0 ? "Upload a photo to enable sleep mode" : "Start photo screensaver"}
+            className="btn-secondary min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Sleep
           </button>
@@ -226,7 +234,16 @@ export default function PhotosView() {
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       {!loading && photos.length === 0 ? (
-        <p className="text-sm text-skydark-text-secondary">No photos yet. Upload some to get started.</p>
+        <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-skydark-border bg-skydark-surface px-6 py-12 text-center">
+          <p className="text-base font-medium text-skydark-text">No photos yet</p>
+          <p className="text-sm text-skydark-text-secondary">
+            Upload photos to fill this page. Sleep mode (photo screensaver) turns on once you have at least one.
+          </p>
+          <label className="btn-primary min-h-[44px] cursor-pointer">
+            Upload photos
+            <input type="file" accept="image/*" multiple className="hidden" onChange={handleUpload} />
+          </label>
+        </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
           {photos.map((photo) => {

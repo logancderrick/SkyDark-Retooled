@@ -5,7 +5,8 @@ import type { Reward } from "../../types/rewards";
 interface RewardModalProps {
   open: boolean;
   onClose: () => void;
-  onSave: (reward: Omit<Reward, "id">) => void;
+  /** Parent closes the modal on success; on failure it stays open. */
+  onSave: (reward: Omit<Reward, "id">) => void | Promise<void>;
 }
 
 export default function RewardModal({
@@ -26,8 +27,7 @@ export default function RewardModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onSave({ name: name.trim(), points: Math.max(0, points) });
-    onClose();
+    void onSave({ name: name.trim(), points: Math.max(0, points) });
   };
 
   return (

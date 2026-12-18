@@ -116,9 +116,9 @@ export default function Header({
           <button
             type="button"
             onClick={toggleHaChrome}
-            title={haChromeHidden ? "Show HA sidebar" : "Hide HA sidebar"}
-            aria-label={haChromeHidden ? "Show HA sidebar" : "Hide HA sidebar"}
-            className="p-2 rounded-lg opacity-30 hover:opacity-100 focus:opacity-100 transition-opacity focus:outline-none focus:ring-2 focus:ring-skydark-accent"
+            title={haChromeHidden ? "Show Home Assistant sidebar and header" : "Hide Home Assistant sidebar and header (full-screen view)"}
+            aria-label={haChromeHidden ? "Show Home Assistant sidebar and header" : "Hide Home Assistant sidebar and header"}
+            className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg opacity-60 hover:opacity-100 focus:opacity-100 transition-opacity focus:outline-none focus:ring-2 focus:ring-skydark-accent"
           >
             {/* Panel / sidebar icon */}
             <svg
@@ -178,7 +178,7 @@ export default function Header({
                 <button
                   type="button"
                   onClick={() => setShowUnlockPrompt(true)}
-                  className="p-2 rounded-lg hover:bg-skydark-surface-muted focus:outline-none focus:ring-2 focus:ring-skydark-accent"
+                  className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-skydark-surface-muted focus:outline-none focus:ring-2 focus:ring-skydark-accent"
                   aria-label="Unlock (enter PIN)"
                 >
                   <LockIcon className="w-6 h-6 text-red-500" />
@@ -187,7 +187,7 @@ export default function Header({
                 <button
                   type="button"
                   onClick={() => setIsLocked(true)}
-                  className="p-2 rounded-lg hover:bg-skydark-surface-muted focus:outline-none focus:ring-2 focus:ring-skydark-accent"
+                  className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-skydark-surface-muted focus:outline-none focus:ring-2 focus:ring-skydark-accent"
                   aria-label="Lock"
                 >
                   <UnlockIcon className="w-6 h-6 text-green-500" />

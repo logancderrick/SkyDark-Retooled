@@ -18,6 +18,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const skydark = useSkydarkDataContext();
   const [isPortrait, setIsPortrait] = useState(false);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
+  const [demoChipDismissed, setDemoChipDismissed] = useState(false);
   const dataError = skydark?.data?.error ?? null;
 
   useEffect(() => {
@@ -102,14 +103,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
             </button>
           </div>
         )}
-        {isSkydarkDemo && (
-          <div
-            role="status"
-            className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950"
-          >
-            Demo mode — no Home Assistant connection. Sample data for layout review; changes are not saved to HA.
-          </div>
-        )}
         <main
           className={`flex-1 bg-skydark-bg p-5 sm:p-6 ${
             lockShell ? "min-h-0 flex flex-col overflow-hidden" : ""
@@ -123,6 +116,23 @@ export default function MainLayout({ children }: MainLayoutProps) {
             children
           )}
         </main>
+        {isSkydarkDemo && !demoChipDismissed && (
+          <div
+            role="status"
+            className={`fixed right-3 z-40 ${isPortrait ? "bottom-20" : "bottom-3"} flex max-w-[260px] items-center gap-2 rounded-full border border-amber-200 bg-amber-50 py-1 pl-3 pr-1 text-xs text-amber-950 shadow-md`}
+            title="Demo mode — no Home Assistant connection. Sample data for layout review; changes are not saved to HA."
+          >
+            <span className="truncate">Demo mode — sample data</span>
+            <button
+              type="button"
+              onClick={() => setDemoChipDismissed(true)}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-amber-100"
+              aria-label="Dismiss demo notice"
+            >
+              ×
+            </button>
+          </div>
+        )}
         {isPortrait && <MobileNav position="bottom" forceVisible iconOnly />}
       </div>
     </div>
