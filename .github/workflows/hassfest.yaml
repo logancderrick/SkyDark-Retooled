@@ -3,6 +3,9 @@ on:
   pull_request:
   schedule:
     - cron: "0 0 * * *"
+permissions:
+  contents: read
+  packages: read
 jobs:
   validate:
     runs-on: "ubuntu-latest"
@@ -17,4 +20,4 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Validate with hassfest
-        uses: "home-assistant/actions/hassfest@master"
+        uses: "home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235" # master

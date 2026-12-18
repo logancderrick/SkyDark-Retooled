@@ -1,7 +1,12 @@
 {
-  "name": "wall-dashboard",
+  "name": "skydark-calendar-workspace",
   "private": true,
+  "version": "1.0.1",
+  "license": "MIT",
   "description": "Scripts proxy to frontend/ where package.json lives.",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "dev:demo": "npm --prefix frontend run dev:demo",

@@ -4,7 +4,7 @@ A full-screen family command center for Home Assistant — calendar, tasks, list
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Custom%20Integration-41BDF5?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
 [![HACS](https://img.shields.io/badge/HACS-Custom%20Repository-41BDF5)](https://hacs.xyz/)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com/logancderrick/SkyDark-Retooled/releases)
+[![Version](https://img.shields.io/badge/version-1.0.1-blue)](https://github.com/logancderrick/SkyDark-Retooled/releases)
 
 > **This is [Logan's fork](https://github.com/logancderrick/SkyDark-Retooled) of [SkyDark by HunterJacobs](https://github.com/HunterJacobs/SkyDark).** The integration ID (`skydark_calendar`) is unchanged so existing installs can migrate. The UI and feature set have been significantly extended — custom weather backgrounds, sleep/screensaver mode, improved camera previews, and more.
 
@@ -41,6 +41,8 @@ Data is stored locally in your HA config as SQLite. No cloud dependency.
 - How to set a custom HA instance URL in the app
 - Switching between different HA instances
 - Configuring for reverse proxies or custom domains
+
+Additional design notes and the HACS submission checklist live in **[docs/](docs/)**.
 
 ---
 
@@ -96,7 +98,7 @@ SkyDark uses the `weather.*` entity selected during setup (or in **Settings → 
 
 Customize the weather card background directly in the app!
 
-**Settings → Display → Weather Card** — upload a PNG or JPG image (max 5 MB, compressed in the browser). The image is stored in Home Assistant media (`Calendar Images`) and only its URL is saved in settings.
+**Settings → Display → Weather Card** — upload a PNG or JPG image (compressed in the browser; the server caps decoded images at 15 MB). The image is stored in Home Assistant media (`Calendar Images`) and only its URL is saved in settings.
 
 See [WEATHER_CARD_BACKGROUND.md](WEATHER_CARD_BACKGROUND.md) for tips on choosing images, recommended sizes, and best practices.
 
@@ -112,11 +114,10 @@ Skydark registers HA services for automation:
 
 | Service | Description |
 |---------|-------------|
-| `skydark_calendar.add_event` | Create a calendar event |
-| `skydark_calendar.add_task` / `complete_task` / `update_task` / `delete_task` | Task management |
-| `skydark_calendar.add_list_item` | Add an item to a list |
-| `skydark_calendar.create_list` / `delete_list` / `delete_list_item` | List management |
-| `skydark_calendar.add_meal` / `update_meal` / `delete_meal` | Meal planner |
+| `skydark_calendar.add_event` / `update_event` / `delete_event` | Create, update, or delete a calendar event |
+| `skydark_calendar.add_task` / `update_task` / `complete_task` / `uncomplete_task` / `delete_task` | Task management |
+| `skydark_calendar.create_list` / `delete_list` / `add_list_item` / `delete_list_item` / `set_list_item_completed` | List management |
+| `skydark_calendar.add_meal_recipe` / `add_meal` / `update_meal` / `delete_meal` | Meal planner |
 | `skydark_calendar.add_points` / `add_reward` / `delete_reward` / `redeem_reward` | Rewards |
 | `skydark_calendar.send_notification` | Push notification to the panel |
 | `skydark_calendar.upload_photo` | Add a photo to the panel |
@@ -158,6 +159,8 @@ Full service schemas are available in **Settings → Devices & Services → Skyd
 
 ## Development
 
+Prerequisites: Node.js 20+ (frontend) and Python 3.11+ (backend tests).
+
 ```bash
 cd frontend
 npm install
@@ -178,6 +181,10 @@ CI (`.github/workflows/ci.yaml`) runs the typecheck, unit tests, production buil
 See [CONTRIBUTING.md](CONTRIBUTING.md) for full architecture notes, environment setup, and PR guidelines.
 
 ---
+
+## License
+
+MIT — see [LICENSE](LICENSE). This fork keeps the original [SkyDark by HunterJacobs](https://github.com/HunterJacobs/SkyDark) copyright and MIT license terms.
 
 ## Attribution
 
