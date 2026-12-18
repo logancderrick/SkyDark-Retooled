@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { CurrentWeather, WeeklyDay } from "../../hooks/useWeeklyWeather";
 import { getWeatherIcon } from "../../hooks/useWeeklyWeather";
-import { weatherCardBackgroundUrl } from "../../lib/branding";
+import { weatherCardBackgroundUrl, weatherHeroBackgroundUrl } from "../../lib/branding";
 
 type Condition = WeeklyDay["condition"];
 
@@ -357,6 +357,9 @@ export default function ImprovedWeatherCard({
   const condition = cur?.condition ?? today?.condition ?? "cloudy";
   const unavailable = !cur && days.length === 0;
   const showFull = !compact || expanded;
+  // Compact hero uses the panoramic strip (same 9.87:1 shape, nothing cropped) unless a
+  // custom background is configured; full/expanded card and lightbox keep the full photo.
+  const bgSrc = !showFull && !backgroundImageUrl ? weatherHeroBackgroundUrl : photoSrc;
 
 
   return (
@@ -365,15 +368,17 @@ export default function ImprovedWeatherCard({
       className={`relative isolate overflow-hidden rounded-2xl border border-white/10 text-white shadow-skydark ${className}`}
       style={{ backgroundColor: "#0B1A33" }}
     >
-      {/* Full-bleed photo background for both modes (compact hero: family-band crop;
-          expanded card: center crop). Img layer avoids blank CSS background repaints
-          after lazy calendar remount in Chromium/WebKit. */}
+      {/* Full-bleed photo background for both modes (compact hero: panoramic strip with
+          the whole family on the right; expanded card: full photo, family-band crop).
+          Img layer avoids blank CSS background repaints after lazy calendar remount. */}
       <img
-        src={photoSrc}
+        src={bgSrc}
         alt=""
         aria-hidden
         decoding="async"
-        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[center_38%]"
+        className={`pointer-events-none absolute inset-0 z-0 h-full w-full object-cover ${
+          bgSrc === weatherHeroBackgroundUrl ? "object-right" : "object-[center_38%]"
+        }`}
       />
       {showFull ? (
         <div
@@ -522,14 +527,16 @@ export default function ImprovedWeatherCard({
             ))}
           </ul>
         </div>
-        {/* Small unobtrusive control opening the uncropped full photo (lightbox). */}
+        {/* Small unobtrusive control opening the uncropped full photo (lightbox); top-right
+            so it sits over the trees, not the tortoise on the ledge. `!absolute` because the
+            unlayered `button[data-compact] { position: relative }` in index.css beats `absolute`. */}
         <button
           type="button"
           data-compact
           onClick={() => setLightboxOpen(true)}
           aria-label="View full family photo"
           title="View full family photo"
-          className="absolute bottom-2 right-2 z-20 flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/40 text-white/75 backdrop-blur-sm transition-colors hover:bg-slate-950/60 hover:text-white"
+          className="!absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/40 text-white/75 backdrop-blur-sm transition-colors hover:bg-slate-950/60 hover:text-white"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M15 3h6v6" />

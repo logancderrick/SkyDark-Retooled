@@ -8,3 +8,7 @@ export const publicFaviconUrl = `${base}favicon.png`;
 
 /** Calendar weather hero background (`public/weather-card-bg.webp`, ~200 KB vs 2.1 MB PNG). */
 export const weatherCardBackgroundUrl = `${base}weather-card-bg.webp`;
+
+/** Compact calendar hero panorama (`public/weather-hero-bg.webp`, 1920x195 ≈ hero 9.87:1):
+ * open lake on the left behind the weather text, whole family + pets on the right. */
+export const weatherHeroBackgroundUrl = `${base}weather-hero-bg.webp`;
