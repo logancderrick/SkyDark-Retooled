@@ -450,6 +450,12 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                         completed_date_str,
                     )
 
+            if parsed_date is None:
+                # Use Home Assistant's configured local date, not the host OS timezone.
+                from homeassistant.util import dt as dt_util
+
+                parsed_date = dt_util.now().date().isoformat()
+
             await hass.async_add_executor_job(
                 partial(
                     db.complete_task_and_award_points,
