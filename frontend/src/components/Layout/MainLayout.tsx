@@ -119,9 +119,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
         {isSkydarkDemo && !demoChipDismissed && (
           <div
             role="status"
-            className={`fixed z-40 flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 py-0.5 pl-3 pr-0.5 text-xs text-amber-950 shadow-md dark:border-amber-700/60 dark:bg-amber-950 dark:text-amber-100 ${
-              "phone:bottom-20 phone:left-3 sm:left-1/2 sm:top-3 sm:-translate-x-1/2"
-            }`}
+            className={`fixed z-40 flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 py-0.5 pl-3 pr-0.5 text-xs text-amber-950 shadow-md dark:border-amber-700/60 dark:bg-amber-950 dark:text-amber-100 left-1/2 top-3 -translate-x-1/2`}
             title="Demo mode — no Home Assistant connection. Sample data for layout review; changes are not saved to HA."
           >
             <span>Demo mode — sample data</span>

@@ -24,6 +24,7 @@ export default function CalendarDashboardTopCards() {
         weekly={weather.weekly}
         locationLabel={weather.locationLabel}
         backgroundImageUrl={backgroundUrl}
+        compact
       />
     </div>
   );

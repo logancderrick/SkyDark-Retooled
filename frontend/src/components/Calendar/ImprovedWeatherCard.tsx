@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CurrentWeather, WeeklyDay } from "../../hooks/useWeeklyWeather";
+import { getWeatherIcon } from "../../hooks/useWeeklyWeather";
 import { weatherCardBackgroundUrl } from "../../lib/branding";
 
 type Condition = WeeklyDay["condition"];
@@ -292,6 +293,8 @@ export interface ImprovedWeatherCardProps {
   className?: string;
   /** Optional custom background image URL. Falls back to default if not provided. */
   backgroundImageUrl?: string;
+  /** Slim expandable strip (calendar dashboard) instead of the full card. */
+  compact?: boolean;
 }
 
 export default function ImprovedWeatherCard({
@@ -301,7 +304,9 @@ export default function ImprovedWeatherCard({
   locationFallback = "Home",
   className = "",
   backgroundImageUrl,
+  compact = false,
 }: ImprovedWeatherCardProps) {
+  const [expanded, setExpanded] = useState(false);
   const days = useMemo(() => weekly.slice(0, 9), [weekly]);
   const today = days[0];
   const cur = current;
@@ -309,6 +314,7 @@ export default function ImprovedWeatherCard({
 
   const condition = cur?.condition ?? today?.condition ?? "cloudy";
   const unavailable = !cur && days.length === 0;
+  const showFull = !compact || expanded;
 
 
   return (
@@ -329,7 +335,22 @@ export default function ImprovedWeatherCard({
         aria-hidden
         className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-slate-950/50"
       />
+      {showFull ? (
       <div className="relative z-10 flex flex-col gap-2 p-3">
+        {compact && (
+          <button
+            type="button"
+            data-compact
+            onClick={() => setExpanded(false)}
+            aria-label="Collapse weather forecast"
+            className="flex items-center justify-center gap-1 self-end rounded-lg px-2 py-1 text-xs font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <polyline points="18 15 12 9 6 15" />
+            </svg>
+            Show less
+          </button>
+        )}
         {/* Compact header: current conditions on one row */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -377,6 +398,50 @@ export default function ImprovedWeatherCard({
 
         <SimpleForecastRow days={days} />
       </div>
+      ) : (
+      <button
+        type="button"
+        data-compact
+        onClick={() => setExpanded(true)}
+        aria-expanded="false"
+        aria-label="Expand weather forecast"
+        className="relative z-10 flex w-full items-center gap-3 px-3 py-2 text-left"
+      >
+        <ConditionGlyph condition={condition} size={30} />
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-sm font-semibold tracking-tight drop-shadow">
+            {unavailable ? "Weather unavailable" : conditionLabel(condition)}
+          </p>
+          <p className="truncate text-xs text-white/75">{locationLabel || locationFallback}</p>
+        </div>
+        <div className="ml-auto flex shrink-0 items-baseline gap-2 leading-tight">
+          <span className="text-2xl font-bold tabular-nums drop-shadow">
+            {cur ? `${cur.temperature}°` : "—"}
+          </span>
+          {today && (
+            <span className="text-xs tabular-nums text-white/80">
+              {today.tempMax}° / {today.tempMin}°
+            </span>
+          )}
+        </div>
+        <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:flex" aria-hidden>
+          {days.slice(0, 7).map((d, i) => (
+            <div
+              key={`strip-${i}`}
+              className="flex min-w-[44px] flex-col items-center gap-0.5 rounded-md bg-slate-950/40 px-1 py-1"
+            >
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">
+                {shortDay(d, i)}
+              </span>
+              <span className="text-sm leading-none">{getWeatherIcon(d.condition)}</span>
+              <span className="text-[11px] tabular-nums leading-tight text-white/90">
+                {d.tempMax}°<span className="text-white/55">/{d.tempMin}°</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </button>
+      )}
     </section>
   );
 }
