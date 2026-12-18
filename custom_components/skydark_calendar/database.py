@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
 import sqlite3
 import uuid
 from collections.abc import Generator
@@ -21,7 +22,9 @@ _ALLOWED_TABLES = frozenset({
     "photos", "rewards", "points_log",
 })
 
-SCHEMA = """
+SCHEMA_VERSION = 2
+
+TABLES = """
 CREATE TABLE IF NOT EXISTS family_members (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -51,9 +54,6 @@ CREATE TABLE IF NOT EXISTS events (
   FOREIGN KEY (calendar_id) REFERENCES family_members(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_events_start ON events(start_time);
-CREATE INDEX IF NOT EXISTS idx_events_calendar ON events(calendar_id);
-
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
@@ -68,11 +68,6 @@ CREATE TABLE IF NOT EXISTS tasks (
   due_date TEXT,
   FOREIGN KEY (assignee_id) REFERENCES family_members(id)
 );
-
-CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date);
-
-CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(assignee_id);
-CREATE INDEX IF NOT EXISTS idx_tasks_completed ON tasks(completed_date);
 
 CREATE TABLE IF NOT EXISTS lists (
   id TEXT PRIMARY KEY,
@@ -95,8 +90,6 @@ CREATE TABLE IF NOT EXISTS list_items (
   created_at TEXT,
   FOREIGN KEY (list_id) REFERENCES lists(id)
 );
-
-CREATE INDEX IF NOT EXISTS idx_list_items_list ON list_items(list_id);
 
 CREATE TABLE IF NOT EXISTS meal_recipes (
   id TEXT PRIMARY KEY,
@@ -161,9 +154,36 @@ CREATE TABLE IF NOT EXISTS points_log (
   created_at TEXT,
   FOREIGN KEY (member_id) REFERENCES family_members(id)
 );
+"""
 
+INDEXES = """
+CREATE INDEX IF NOT EXISTS idx_events_start ON events(start_time);
+CREATE INDEX IF NOT EXISTS idx_events_calendar ON events(calendar_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date);
+CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(assignee_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_completed ON tasks(completed_date);
+CREATE INDEX IF NOT EXISTS idx_list_items_list ON list_items(list_id);
 CREATE INDEX IF NOT EXISTS idx_points_log_member ON points_log(member_id);
 """
+
+
+def _local_today() -> str:
+    """Return today's date in the host's local timezone as an ISO date string."""
+    return datetime.now().astimezone().date().isoformat()
+
+
+def _completion_date(completed_date: str | datetime | None) -> str:
+    """Normalize a completion date to an ISO 'YYYY-MM-DD' string.
+
+    Home Assistant callers pass their configured-local date explicitly
+    (``dt_util.now().date().isoformat()``); direct DB callers that omit it get
+    the host-local date as a pure stdlib fallback.
+    """
+    if not completed_date:
+        return _local_today()
+    if isinstance(completed_date, datetime):
+        return completed_date.date().isoformat()
+    return str(completed_date)[:10]
 
 
 def _row_to_dict(cursor: sqlite3.Cursor, row: tuple) -> dict[str, Any]:
@@ -202,10 +222,27 @@ class SkydarkDatabase:
         return any(row[1] == column for row in cur.fetchall())
 
     def init(self) -> None:
-        """Create tables if they don't exist and run migrations for new columns."""
+        """Create tables, migrate columns, then create indexes (in that order)."""
         def _init(conn: sqlite3.Connection) -> None:
+            old_version = int(conn.execute("PRAGMA user_version").fetchone()[0] or 0)
+            cur = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master "
+                "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            )
+            has_tables = int(cur.fetchone()[0] or 0) > 0
+
+            if self._path != ":memory:" and has_tables and old_version < SCHEMA_VERSION:
+                backup_path = f"{self._path}.bak-v{old_version}"
+                shutil.copy2(self._path, backup_path)
+                _LOGGER.info(
+                    "Backed up database before migrating v%s -> v%s: %s",
+                    old_version,
+                    SCHEMA_VERSION,
+                    backup_path,
+                )
+
             conn.execute("PRAGMA journal_mode=WAL")
-            conn.executescript(SCHEMA)
+            conn.executescript(TABLES)
             # Migrations for existing DBs: add new columns if missing
             if not self._column_exists(conn, "tasks", "points"):
                 conn.execute("ALTER TABLE tasks ADD COLUMN points INTEGER DEFAULT 0")
@@ -227,7 +264,9 @@ class SkydarkDatabase:
                 conn.execute("ALTER TABLE meal_recipes ADD COLUMN image_url TEXT")
             if not self._column_exists(conn, "meal_recipes", "instructions"):
                 conn.execute("ALTER TABLE meal_recipes ADD COLUMN instructions TEXT")
+            conn.executescript(INDEXES)
             self._seed_default_family_members(conn)
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
         with self._connection() as conn:
             _init(conn)
@@ -397,10 +436,12 @@ class SkydarkDatabase:
             if start and end:
                 # Overlap query: include events that started before the window but
                 # are still running inside it (multi-day and all-day events).
+                # datetime() treats naive ISO strings as UTC and honours numeric
+                # offsets; replace 'Z' with '+00:00' so SQLite parses that too.
                 cur = conn.execute(
                     "SELECT * FROM events "
-                    "WHERE start_time <= ? "
-                    "AND datetime(COALESCE(NULLIF(end_time, ''), start_time)) >= datetime(?) "
+                    "WHERE datetime(REPLACE(start_time, 'Z', '+00:00')) <= datetime(REPLACE(?, 'Z', '+00:00')) "
+                    "AND datetime(REPLACE(COALESCE(NULLIF(end_time, ''), start_time), 'Z', '+00:00')) >= datetime(REPLACE(?, 'Z', '+00:00')) "
                     "ORDER BY start_time",
                     (end.isoformat(), start.isoformat()),
                 )
@@ -531,7 +572,14 @@ class SkydarkDatabase:
         due_date: str | None = None,
         completed_date: str | None = None,
         include_completed: bool = True,
+        include_undated: bool = False,
     ) -> list[dict]:
+        """Return tasks, optionally filtered by assignee, due date or completion.
+
+        When ``due_date`` is given, undated tasks are intentionally excluded by
+        default so they are not counted as "due today"; pass
+        ``include_undated=True`` to also include tasks with no due date.
+        """
         with self._connection() as conn:
             q = "SELECT * FROM tasks WHERE 1=1"
             params: list[Any] = []
@@ -539,7 +587,10 @@ class SkydarkDatabase:
                 q += " AND assignee_id = ?"
                 params.append(assignee_id)
             if due_date is not None:
-                q += " AND (due_date = ? OR due_date IS NULL)"
+                if include_undated:
+                    q += " AND (due_date = ? OR due_date IS NULL)"
+                else:
+                    q += " AND due_date = ?"
                 params.append(due_date)
             if completed_date is not None:
                 q += " AND completed_date = ?"
@@ -618,8 +669,8 @@ class SkydarkDatabase:
             row = cur.fetchone()
             return dict(row) if row else None
 
-    def complete_task(self, task_id: str, completed_date: datetime | None = None) -> None:
-        d = (completed_date or datetime.now(UTC)).date().isoformat()
+    def complete_task(self, task_id: str, completed_date: str | datetime | None = None) -> None:
+        d = _completion_date(completed_date)
         with self._connection() as conn:
             conn.execute(
                 "UPDATE tasks SET completed_date = ? WHERE id = ?",
@@ -629,7 +680,7 @@ class SkydarkDatabase:
     def complete_task_and_award_points(
         self,
         task_id: str,
-        completed_date: datetime | None = None,
+        completed_date: str | datetime | None = None,
         points: int = 0,
     ) -> None:
         """Mark task complete and award points to assignee in one transaction.
@@ -638,7 +689,7 @@ class SkydarkDatabase:
         task on the same day does not insert duplicate points rows (which would
         let repeated checkbox taps farm points).
         """
-        d = (completed_date or datetime.now(UTC)).date().isoformat()
+        d = _completion_date(completed_date)
         with self._connection() as conn:
             cur = conn.execute(
                 "SELECT assignee_id, completed_date FROM tasks WHERE id = ?", (task_id,)

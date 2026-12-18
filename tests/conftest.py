@@ -88,7 +88,11 @@ _install_stubs()
 
 database = sys.modules[f"{PKG_NAME}.database"]
 photo_media = sys.modules[f"{PKG_NAME}.photo_media"]
+<<<<<<< HEAD
 services = sys.modules[f"{PKG_NAME}.services"]
+=======
+const = sys.modules[f"{PKG_NAME}.const"]
+>>>>>>> fix/db-migration-timezones
 
 
 @pytest.fixture()
