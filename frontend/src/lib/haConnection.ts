@@ -153,6 +153,8 @@ function saveTokens(data: AuthDataLike | null): void {
 let connectionPromise: Promise<Connection> | null = null;
 let currentConnection: Connection | null = null;
 let currentConnectionOwned = false;
+// Incremented by clearHAConnection() to invalidate any connection attempt still in flight.
+let connectionEpoch = 0;
 
 function onConnectionReady(): void {
   console.debug("[SkyDark] HA WebSocket connected");
@@ -163,7 +165,15 @@ function onConnectionDisconnected(): void {
 }
 
 /** Track the active connection and (for ones we own) attach lifecycle listeners exactly once. */
-function registerConnection(conn: Connection, owned: boolean): Connection {
+function registerConnection(conn: Connection, owned: boolean, epoch: number): Connection {
+  if (epoch !== connectionEpoch) {
+    // A clearHAConnection() happened while this attempt was awaiting its socket. Do not store
+    // the connection or attach listeners; close it so the socket does not leak.
+    if (typeof conn.close === "function") {
+      conn.close();
+    }
+    return conn;
+  }
   currentConnection = conn;
   currentConnectionOwned = owned;
   if (owned) {
@@ -176,7 +186,9 @@ function registerConnection(conn: Connection, owned: boolean): Connection {
 export async function getHAConnection(): Promise<Connection> {
   if (connectionPromise) return connectionPromise;
 
-  connectionPromise = (async () => {
+  const epoch = connectionEpoch;
+
+  const attempt = (async () => {
     // 1. Reuse parent HA connection (fastest, no extra auth needed)
     const parentConn = getParentConnection();
     if (parentConn) {
@@ -199,7 +211,7 @@ export async function getHAConnection(): Promise<Connection> {
       const auth = createLongLivedTokenAuth(hassUrl, token);
       try {
         const conn = await createConnection({ auth });
-        return registerConnection(conn, true);
+        return registerConnection(conn, true, epoch);
       } catch (err) {
         const extra =
           /\.local\b/i.test(hassUrl)
@@ -234,16 +246,23 @@ export async function getHAConnection(): Promise<Connection> {
     });
 
     const conn = await createConnection({ auth });
-    return registerConnection(conn, true);
-  })().catch((err) => {
-    connectionPromise = null;
+    return registerConnection(conn, true, epoch);
+  })();
+
+  const guarded = attempt.catch((err) => {
+    // Only clear if this is still the active promise; a newer attempt may have replaced it.
+    if (connectionPromise === guarded) {
+      connectionPromise = null;
+    }
     throw err;
   });
 
-  return connectionPromise;
+  connectionPromise = guarded;
+  return guarded;
 }
 
 export function clearHAConnection(): void {
+  connectionEpoch += 1;
   const conn = currentConnection;
   if (conn) {
     conn.removeEventListener("ready", onConnectionReady);
