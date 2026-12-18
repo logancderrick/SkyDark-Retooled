@@ -123,12 +123,10 @@ export default function MonthView({
         {days.map((d) => {
           const dayKey = format(d, "yyyy-MM-dd");
           const dayEvents = eventsByDay.get(dayKey) ?? [];
-          // Keep room for the "View all" row: with overflow show one fewer chip.
-          const visibleEvents = dayEvents.slice(
-            0,
-            dayEvents.length > MAX_PREVIEW_EVENTS ? MAX_PREVIEW_EVENTS - 1 : MAX_PREVIEW_EVENTS,
-          );
-          const overflowCount = dayEvents.length - visibleEvents.length;
+          // Cells are short: when there are more than MAX_PREVIEW_EVENTS events, show none and let the
+          // full-width "View all N" row stand in, so no chip can ever paint under it.
+          const visibleEvents = dayEvents.length > MAX_PREVIEW_EVENTS ? [] : dayEvents;
+          const overflowCount = dayEvents.length > MAX_PREVIEW_EVENTS ? dayEvents.length : 0;
           const isCurrentMonth = isSameMonth(d, focusMonth);
           const today = isToday(d);
           const isWeekend = d.getDay() === 0 || d.getDay() === 6;
@@ -232,7 +230,7 @@ export default function MonthView({
 
               {/* Scrollable event list. Touch-friendly chips, native momentum scroll. */}
               <div
-                className="skydark-day-scroll min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5"
+                className="skydark-day-scroll min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain px-1.5 pb-1.5"
                 style={{ touchAction: "pan-y" }}
               >
                 {dayEvents.length === 0 ? (
@@ -302,7 +300,7 @@ export default function MonthView({
                     setDayModalKey(dayKey);
                   }}
                   aria-label={`Show all ${dayEvents.length} events on ${dayLabel}`}
-                  className="mx-1.5 mb-1.5 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-[11px] font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                  className="mx-1.5 mb-1.5 flex min-h-[44px] min-w-[44px] shrink-0 flex-none items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-[11px] font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
                 >
                   View all {dayEvents.length}
                 </button>

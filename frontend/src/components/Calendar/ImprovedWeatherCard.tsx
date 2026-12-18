@@ -250,11 +250,11 @@ function DragScroll({ children, className = "" }: { children: ReactNode; classNa
 function SimpleForecastRow({ days }: { days: WeeklyDay[] }) {
   return (
     <DragScroll className="-mx-1">
-      <ul className="flex w-full items-stretch gap-1.5 px-1 pb-1">
+      <ul className="flex w-max min-w-full snap-x items-stretch gap-1.5 px-1 pb-1 pr-4">
         {days.map((d, i) => (
           <li
             key={`sf-${i}`}
-            className="flex min-w-[64px] flex-1 flex-col items-center gap-0.5 rounded-lg border border-white/10 bg-slate-950/45 px-1 py-1.5 text-white backdrop-blur-sm"
+            className="flex min-w-[64px] flex-1 snap-start flex-col items-center gap-0.5 rounded-lg border border-white/10 bg-slate-950/45 px-1 py-1.5 text-white backdrop-blur-sm"
           >
             <span className="text-[11px] font-semibold uppercase tracking-wide text-white/85">
               {shortDay(d, i)}

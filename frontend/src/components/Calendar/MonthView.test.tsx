@@ -31,8 +31,8 @@ describe("MonthView", () => {
 
     // 28 day cells in the 4-week grid.
     expect(screen.getAllByRole("group")).toHaveLength(28);
-    // Only the first two events are shown as chips; the rest are behind "View all 5".
-    expect(screen.getByRole("button", { name: /Event 1, 9:00 AM/ })).toBeDefined();
+    // Busy days (>2 events) show no chips; everything is behind "View all 5".
+    expect(screen.queryByRole("button", { name: /Event 1, 9:00 AM/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Event 5/ })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Show all 5 events/i }));
