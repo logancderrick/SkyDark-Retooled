@@ -42,6 +42,7 @@ function makeValue(overrides: Partial<SkydarkDataState>): SkydarkContextValue {
     rewards: [],
     loading: false,
     error: null,
+    warning: null,
     ...overrides,
   };
   return {

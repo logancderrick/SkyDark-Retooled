@@ -62,6 +62,7 @@ export interface SkydarkDataState {
   rewards: SkydarkReward[];
   loading: boolean;
   error: string | null;
+  warning: string | null;
 }
 
 const initialState: SkydarkDataState = {
@@ -77,6 +78,7 @@ const initialState: SkydarkDataState = {
   rewards: [],
   loading: true,
   error: null,
+  warning: null,
 };
 
 export function useSkydarkData(
@@ -108,10 +110,15 @@ export function useSkydarkData(
       ]);
 
       const failedCount = settled.filter((r) => r.status === "rejected").length;
-      const error =
+      const allFailed = failedCount === settled.length;
+      const failureMessage =
         failedCount > 0
-          ? `Loaded with ${failedCount} failed data request${failedCount === 1 ? "" : "s"}.`
+          ? `${failedCount} data request${failedCount === 1 ? "" : "s"} failed to load.`
           : null;
+      // A hard error only when nothing succeeded (e.g. connection went down
+      // mid-flight); a partial failure is non-blocking and surfaces as a warning.
+      const error = allFailed ? failureMessage : null;
+      const warning = allFailed ? null : failureMessage;
 
       setData((prev) => {
         const [
@@ -182,6 +189,7 @@ export function useSkydarkData(
           rewards,
           loading: false,
           error,
+          warning,
         };
       });
     },
@@ -204,6 +212,7 @@ export function useSkydarkData(
         ...prev,
         ...(conn ? { connection: conn } : {}),
         error: message,
+        warning: null,
       }));
     }
   }, [load]);
@@ -276,7 +285,7 @@ export function useSkydarkData(
     let cancelled = false;
     (async () => {
       let conn: Connection | null = null;
-      setData((prev) => ({ ...prev, loading: true, error: null }));
+      setData((prev) => ({ ...prev, loading: true, error: null, warning: null }));
       try {
         conn = await getHAConnection();
         if (cancelled) return;
@@ -292,6 +301,7 @@ export function useSkydarkData(
           loading: false,
           ...(conn ? { connection: conn } : {}),
           error: message,
+          warning: null,
         }));
       }
     })();

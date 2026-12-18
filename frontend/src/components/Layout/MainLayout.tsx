@@ -18,12 +18,18 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const skydark = useSkydarkDataContext();
   const [isPortrait, setIsPortrait] = useState(false);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
+  const [dismissedWarning, setDismissedWarning] = useState<string | null>(null);
   const [demoChipDismissed, setDemoChipDismissed] = useState(false);
   const dataError = skydark?.data?.error ?? null;
+  const dataWarning = skydark?.data?.warning ?? null;
 
   useEffect(() => {
     if (!dataError) setDismissedError(null);
   }, [dataError]);
+
+  useEffect(() => {
+    if (!dataWarning) setDismissedWarning(null);
+  }, [dataWarning]);
 
   const { isIdle } = useIdleDetection(
     settings.autoRelockMinutes,
@@ -98,6 +104,29 @@ export default function MainLayout({ children }: MainLayoutProps) {
               onClick={() => setDismissedError(dataError)}
               className="shrink-0 text-red-700 underline hover:text-red-900"
               aria-label="Dismiss error"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        {dataWarning && dataWarning !== dismissedWarning && (
+          <div
+            role="status"
+            className="shrink-0 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-800 flex items-center justify-center gap-3"
+          >
+            <span className="min-w-0 truncate">SkyDark data is partially loaded: {dataWarning}</span>
+            <button
+              type="button"
+              onClick={() => void skydark?.refetch()}
+              className="shrink-0 font-medium underline hover:text-sky-900"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissedWarning(dataWarning)}
+              className="shrink-0 text-sky-700 underline hover:text-sky-900"
+              aria-label="Dismiss notice"
             >
               Dismiss
             </button>
