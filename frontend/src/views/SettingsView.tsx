@@ -261,7 +261,7 @@ export default function SettingsView() {
   }
 
   return (
-    <div className="h-full min-h-0 flex bg-skydark-bg">
+    <div className="h-full min-h-0 flex flex-col sm:flex-row bg-skydark-bg">
       <SettingsSidebar activeId={activeSection} onSelect={setActiveSection} />
 
       <div className="relative flex-1 min-w-0 min-h-0 py-4 sm:py-6 px-4 sm:px-8 pb-20 overflow-y-auto [scrollbar-width:thin] [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]">

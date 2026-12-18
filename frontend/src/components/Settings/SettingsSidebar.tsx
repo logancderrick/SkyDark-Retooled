@@ -35,11 +35,11 @@ interface SettingsSidebarProps {
 export default function SettingsSidebar({ activeId, onSelect }: SettingsSidebarProps) {
   return (
     <aside
-      className="flex-shrink-0 self-start sticky top-0 w-40 sm:w-52 max-h-full overflow-y-auto border-r border-b rounded-br-card border-skydark-border bg-skydark-surface-elevated py-6 pl-3 sm:pl-4 pr-2"
+      className="flex-shrink-0 w-full max-sm:border-b max-sm:py-2 sm:self-start sm:sticky sm:top-0 sm:w-52 sm:max-h-full sm:overflow-y-auto sm:border-r sm:border-b rounded-br-card border-skydark-border bg-skydark-surface-elevated py-6 pl-3 sm:pl-4 pr-2"
       aria-label="Settings navigation"
     >
-      <h2 className="text-base font-semibold text-skydark-text mb-1 text-left">Settings</h2>
-      <nav className="mt-4 flex flex-col gap-0.5 items-start w-full" aria-label="Settings sections">
+      <h2 className="max-sm:hidden text-base font-semibold text-skydark-text mb-1 text-left">Settings</h2>
+      <nav className="sm:mt-4 flex gap-0.5 items-start w-full max-sm:flex-row max-sm:overflow-x-auto sm:flex-col" aria-label="Settings sections">
         {navItems.map(({ id, label, Icon }) => {
           const isActive = activeId === id;
           return (
@@ -48,7 +48,7 @@ export default function SettingsSidebar({ activeId, onSelect }: SettingsSidebarP
               type="button"
               onClick={() => onSelect(id)}
               className={`
-                flex items-center gap-3 w-full rounded-lg min-h-[44px] py-2.5 pl-3 pr-3 text-left text-sm font-medium transition-colors !justify-start
+                flex items-center gap-3 sm:w-full max-sm:shrink-0 rounded-lg min-h-[44px] py-2.5 pl-3 pr-3 text-left text-sm font-medium transition-colors !justify-start
                 ${isActive
                   ? "bg-skydark-accent-bg text-skydark-accent"
                   : "text-skydark-text-secondary hover:bg-skydark-surface-muted hover:text-skydark-text"}
