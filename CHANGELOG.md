@@ -2,6 +2,11 @@
 
 All notable changes to Skydark Family Calendar are documented here.
 
+## [1.0.3] - 2026-12-18
+
+- Calendar weather hero: new ultra-wide cover artwork (`weather-hero-bg.webp`, 1920x195) — one continuous sunset-lake painting with the whole family and all pets in a row on the right (generated with meta/muse-image-2 via OpenRouter using the original painting as reference), open lake and sun behind the weather text on the left; no collage seam, everyone fully visible
+- Expanded weather card and the photo lightbox keep the original `weather-card-bg.webp` painting
+
 ## [1.0.2] - 2026-12-18
 
 - First-load error: partial data-fetch failures now show a dismissible "partially loaded" notice (Retry / Dismiss) instead of the red "SkyDark data is unavailable" alert; the hard alert only appears on a real connection failure (or when every request fails), and the auto-retry no longer drops the HA connection on partial failures
