@@ -390,7 +390,7 @@ export default function CalendarView() {
           <button
             type="button"
             onClick={goPrev}
-            className="min-h-0 min-w-0 rounded-xl p-2 hover:bg-skydark-surface-muted"
+            className="min-h-[44px] min-w-[44px] rounded-xl p-2 hover:bg-skydark-surface-muted"
             aria-label="Previous"
           >
             ←
@@ -398,14 +398,14 @@ export default function CalendarView() {
           <button
             type="button"
             onClick={goToday}
-            className="min-h-0 min-w-0 whitespace-nowrap rounded-xl bg-skydark-surface-muted px-3 py-2 text-sm font-medium text-skydark-text"
+            className="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-xl bg-skydark-surface-muted px-3 py-2 text-sm font-medium text-skydark-text"
           >
             Today
           </button>
           <button
             type="button"
             onClick={goNext}
-            className="min-h-0 min-w-0 rounded-xl p-2 hover:bg-skydark-surface-muted"
+            className="min-h-[44px] min-w-[44px] rounded-xl p-2 hover:bg-skydark-surface-muted"
             aria-label="Next"
           >
             →

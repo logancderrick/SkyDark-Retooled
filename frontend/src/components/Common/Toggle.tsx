@@ -22,16 +22,16 @@ export default function Toggle({
 }: ToggleProps) {
   return (
     <Switch.Root
-      data-compact
       checked={checked}
       onCheckedChange={onChange}
       disabled={disabled}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       className="
-        relative inline-flex h-7 w-12 shrink-0 rounded-full
-        bg-skydark-toggle-track transition-colors duration-200
-        data-[state=checked]:bg-skydark-accent
+        relative inline-flex h-11 w-12 shrink-0 bg-transparent p-0
+        before:absolute before:inset-x-0 before:top-1/2 before:h-7 before:-translate-y-1/2 before:rounded-full
+        before:bg-skydark-toggle-track before:transition-colors before:duration-200
+        data-[state=checked]:before:bg-skydark-accent
         focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent focus-visible:ring-offset-2
         disabled:cursor-not-allowed disabled:opacity-60
         cursor-pointer

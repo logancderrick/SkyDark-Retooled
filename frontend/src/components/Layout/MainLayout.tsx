@@ -119,14 +119,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
         {isSkydarkDemo && !demoChipDismissed && (
           <div
             role="status"
-            className={`fixed right-3 z-40 ${isPortrait ? "bottom-20" : "bottom-3"} flex max-w-[260px] items-center gap-2 rounded-full border border-amber-200 bg-amber-50 py-1 pl-3 pr-1 text-xs text-amber-950 shadow-md`}
+            className={`fixed z-40 flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 py-0.5 pl-3 pr-0.5 text-xs text-amber-950 shadow-md dark:border-amber-700/60 dark:bg-amber-950 dark:text-amber-100 ${
+              isPortrait ? "bottom-20 left-3" : "bottom-3 left-24"
+            }`}
             title="Demo mode — no Home Assistant connection. Sample data for layout review; changes are not saved to HA."
           >
-            <span className="truncate">Demo mode — sample data</span>
+            <span>Demo mode — sample data</span>
             <button
               type="button"
               onClick={() => setDemoChipDismissed(true)}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-amber-100"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base hover:bg-amber-100 dark:hover:bg-amber-900"
               aria-label="Dismiss demo notice"
             >
               ×

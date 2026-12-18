@@ -161,12 +161,20 @@ function conditionLabel(c: Condition | undefined): string {
   }
 }
 
-/** Unambiguous label: Today / Tmrw, then weekday + date (so day 8 "Thu 24" != day 1 "Thu 17"). */
-function shortDay(_label: string, index: number): string {
-  if (index === 0) return "Today";
-  if (index === 1) return "Tmrw";
+/** Unambiguous label: Today / Tmrw, then weekday + date. Uses the forecast date when present. */
+function shortDay(day: WeeklyDay, index: number): string {
   const d = new Date();
-  d.setDate(d.getDate() + index);
+  const iso = day.date;
+  const parsed = iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso) : null;
+  if (parsed && !Number.isNaN(parsed.getTime())) {
+    d.setTime(parsed.getTime());
+  } else {
+    d.setDate(d.getDate() + index);
+  }
+  const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() -
+    new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime()) / 86400000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tmrw";
   const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()];
   return `${wd} ${d.getDate()}`;
 }
@@ -249,7 +257,7 @@ function SimpleForecastRow({ days }: { days: WeeklyDay[] }) {
             className="flex min-w-[64px] flex-1 flex-col items-center gap-0.5 rounded-lg border border-white/10 bg-slate-950/45 px-1 py-1.5 text-white backdrop-blur-sm"
           >
             <span className="text-[11px] font-semibold uppercase tracking-wide text-white/85">
-              {shortDay(d.dayLabel, i)}
+              {shortDay(d, i)}
             </span>
             <ConditionGlyph condition={d.condition} size={28} />
             <div className="flex items-baseline gap-1 text-xs tabular-nums leading-tight">

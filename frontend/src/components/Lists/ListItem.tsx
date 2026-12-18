@@ -12,12 +12,15 @@ export default function ListItem({ item, onToggle, onDelete }: ListItemProps) {
     <li className="flex items-center gap-3 group min-h-[44px]">
       <button
         type="button"
-        data-compact
         onClick={onToggle}
-        className={`h-7 w-7 shrink-0 rounded border-2 border-skydark-border p-0 ${item.completed ? "bg-skydark-checkbox-completed" : "bg-skydark-surface"}`}
+        className="h-11 w-11 shrink-0 p-0"
         aria-label={item.completed ? "Mark incomplete" : "Mark complete"}
       >
-        {item.completed && <span className="text-white text-sm font-bold">✓</span>}
+        <span
+          className={`flex h-7 w-7 items-center justify-center rounded border-2 border-skydark-border ${item.completed ? "bg-skydark-checkbox-completed" : "bg-skydark-surface"}`}
+        >
+          {item.completed && <span className="text-white text-sm font-bold">✓</span>}
+        </span>
       </button>
       <span
         className={`flex-1 text-base text-skydark-text truncate ${

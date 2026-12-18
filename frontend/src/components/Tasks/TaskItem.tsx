@@ -46,25 +46,28 @@ export default function TaskItem({ task, color, onToggle, onEdit, onDelete }: Ta
     >
       <button
         type="button"
-        data-compact
         onClick={onToggle}
-        className="shrink-0 h-6 w-6 rounded-full border-2 flex items-center justify-center transition-colors p-0"
-        style={{
-          borderColor: color,
-          backgroundColor: completed ? "#9EE5CC" : "var(--sd-surface)",
-        }}
+        className="shrink-0 h-11 w-11 flex items-center justify-center p-0"
         aria-label={completed ? "Mark incomplete" : "Mark complete"}
       >
-        {completed && (
-          <motion.span
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.2 }}
-            className="text-white text-sm font-bold"
-          >
-            ✓
-          </motion.span>
-        )}
+        <span
+          className="h-6 w-6 rounded-full border-2 flex items-center justify-center transition-colors"
+          style={{
+            borderColor: color,
+            backgroundColor: completed ? "#9EE5CC" : "var(--sd-surface)",
+          }}
+        >
+          {completed && (
+            <motion.span
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 0.2 }}
+              className="text-white text-sm font-bold"
+            >
+              ✓
+            </motion.span>
+          )}
+        </span>
       </button>
       <button
         type="button"
@@ -98,12 +101,11 @@ export default function TaskItem({ task, color, onToggle, onEdit, onDelete }: Ta
       {onDelete && (
         <button
           type="button"
-          data-compact
           onClick={(e) => {
             e.stopPropagation();
             onDelete(task.id);
           }}
-          className="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center p-0 text-skydark-text-secondary hover:bg-red-50 hover:text-red-600 transition-colors"
+          className="shrink-0 h-11 w-11 rounded-lg flex items-center justify-center p-0 text-skydark-text-secondary hover:bg-red-50 hover:text-red-600 transition-colors"
           aria-label="Delete task"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>

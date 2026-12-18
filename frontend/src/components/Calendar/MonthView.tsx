@@ -135,7 +135,7 @@ export default function MonthView({
                   }}
                   aria-label={`Add event on ${dayLabel}`}
                   title={`Add event on ${dayLabel}`}
-                  className={`flex h-9 w-9 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent ${
+                  className={`flex h-11 w-11 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent ${
                     today
                       ? "bg-skydark-accent text-white shadow-sm"
                       : isCurrentMonth
@@ -154,7 +154,7 @@ export default function MonthView({
                       setDayModalKey(dayKey);
                     }}
                     aria-label={`View all ${dayEvents.length} events on ${dayLabel}`}
-                    className="rounded-full bg-skydark-surface-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                    className="min-h-[44px] min-w-[44px] rounded-full bg-skydark-surface-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
                   >
                     {dayEvents.length}
                   </button>
@@ -203,7 +203,7 @@ export default function MonthView({
                         }}
                         title={`${ev.title}${timeLabel ? ` · ${timeLabel}` : ""}`}
                         aria-label={`${ev.title}${timeLabel ? `, ${timeLabel}` : ""}`}
-                        className="flex min-h-[36px] w-full min-w-0 items-center gap-1.5 rounded-lg border border-skydark-border/60 px-1.5 py-1 text-left transition-all hover:shadow-sm active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                        className="flex min-h-[44px] w-full min-w-0 items-center gap-1.5 rounded-lg border border-skydark-border/60 px-1.5 py-1 text-left transition-all hover:shadow-sm active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
                         style={{
                           ...tint,
                           borderLeftWidth: 4,
@@ -233,7 +233,7 @@ export default function MonthView({
                     setDayModalKey(dayKey);
                   }}
                   aria-label={`Show all ${dayEvents.length} events on ${dayLabel}`}
-                  className="mx-1.5 mb-1.5 flex min-h-[28px] shrink-0 items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-[11px] font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                  className="mx-1.5 mb-1.5 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-[11px] font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
                 >
                   View all {dayEvents.length}
                 </button>
@@ -260,7 +260,7 @@ export default function MonthView({
                 onDateClick?.(target);
               }}
               aria-label="Add event on this day"
-              className="rounded-lg bg-skydark-accent px-2.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-skydark-accent px-2.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
             >
               + Add
             </button>
