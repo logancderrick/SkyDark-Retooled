@@ -50,6 +50,9 @@ export async function loadHaImageAsBlobUrl(
           credentials: "same-origin",
           ...(headers ? { headers } : {}),
         });
+        // A 401 from the authoritative HA host means the credentials are invalid for
+        // every remaining URL/auth variant, so stop instead of retrying 6 more times.
+        if (res.status === 401) return null;
         if (!res.ok) continue;
         const blob = await res.blob();
         if (blob.size === 0) continue;

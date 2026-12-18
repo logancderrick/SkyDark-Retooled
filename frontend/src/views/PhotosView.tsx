@@ -49,6 +49,11 @@ export default function PhotosView() {
   const [sleepImageError, setSleepImageError] = useState(false);
   const [sleepBlobUrl, setSleepBlobUrl] = useState<string | null>(null);
   const sleepRecoveringRef = useRef(false);
+  /** All blob: URLs we created (grid fallbacks + sleep image), revoked on replacement/unmount. */
+  const createdBlobUrlsRef = useRef<Set<string>>(new Set());
+  /** photoId -> blob: URL for grid fallbacks, so old ones can be revoked without relying on state updaters. */
+  const fallbackBlobUrlsRef = useRef<Map<string, string>>(new Map());
+  const sleepBlobUrlRef = useRef<string | null>(null);
 
   const loadPhotos = useCallback(async () => {
     if (!conn) return;
@@ -69,10 +74,13 @@ export default function PhotosView() {
       );
       setPhotos(resolved);
       setImageLoadErrors({});
-      setFallbackBlobUrls((prev) => {
-        Object.values(prev).forEach((u) => URL.revokeObjectURL(u));
-        return {};
+      // Revoke all grid fallback blob URLs we created, then reset state and ref.
+      fallbackBlobUrlsRef.current.forEach((u) => {
+        createdBlobUrlsRef.current.delete(u);
+        URL.revokeObjectURL(u);
       });
+      fallbackBlobUrlsRef.current.clear();
+      setFallbackBlobUrls({});
       blobRecoveringRef.current.clear();
       resolveRecoveringRef.current.clear();
     } catch (err) {
@@ -109,23 +117,24 @@ export default function PhotosView() {
 
   useEffect(() => {
     setSleepImageError(false);
-    setSleepBlobUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return null;
-    });
+    const prev = sleepBlobUrlRef.current;
+    if (prev) {
+      createdBlobUrlsRef.current.delete(prev);
+      URL.revokeObjectURL(prev);
+    }
+    sleepBlobUrlRef.current = null;
+    setSleepBlobUrl(null);
     sleepRecoveringRef.current = false;
   }, [sleepPhotoId]);
 
   useEffect(
     () => () => {
-      setFallbackBlobUrls((prev) => {
-        Object.values(prev).forEach((u) => URL.revokeObjectURL(u));
-        return {};
-      });
-      setSleepBlobUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return null;
-      });
+      // Real cleanup: revoke every blob URL we created. The old implementation did
+      // this inside setState updaters, which never run after unmount and leaked URLs.
+      createdBlobUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+      createdBlobUrlsRef.current.clear();
+      fallbackBlobUrlsRef.current.clear();
+      sleepBlobUrlRef.current = null;
     },
     []
   );
@@ -267,11 +276,14 @@ export default function PhotosView() {
                         blobRecoveringRef.current.add(id);
                         const blobUrl = await loadHaImageAsBlobUrl(photo.displayUrl, conn);
                         if (blobUrl) {
-                          setFallbackBlobUrls((prev) => {
-                            const old = prev[id];
-                            if (old) URL.revokeObjectURL(old);
-                            return { ...prev, [id]: blobUrl };
-                          });
+                          const old = fallbackBlobUrlsRef.current.get(id);
+                          if (old && old !== blobUrl) {
+                            createdBlobUrlsRef.current.delete(old);
+                            URL.revokeObjectURL(old);
+                          }
+                          fallbackBlobUrlsRef.current.set(id, blobUrl);
+                          createdBlobUrlsRef.current.add(blobUrl);
+                          setFallbackBlobUrls((prev) => ({ ...prev, [id]: blobUrl }));
                           setImageLoadErrors((prev) => {
                             const next = { ...prev };
                             delete next[id];
@@ -343,7 +355,14 @@ export default function PhotosView() {
                     }
                     const blobUrl = await loadHaImageAsBlobUrl(sleepPhoto.displayUrl, conn);
                     if (blobUrl) {
-                      setSleepBlobUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return blobUrl; });
+                      const prevSleep = sleepBlobUrlRef.current;
+                      if (prevSleep && prevSleep !== blobUrl) {
+                        createdBlobUrlsRef.current.delete(prevSleep);
+                        URL.revokeObjectURL(prevSleep);
+                      }
+                      sleepBlobUrlRef.current = blobUrl;
+                      createdBlobUrlsRef.current.add(blobUrl);
+                      setSleepBlobUrl(blobUrl);
                     } else { setSleepImageError(true); }
                   } finally { sleepRecoveringRef.current = false; }
                 })();

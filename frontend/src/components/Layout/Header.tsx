@@ -61,8 +61,22 @@ export default function Header({
       );
     };
     update();
-    const id = setInterval(update, 1000);
-    return () => clearInterval(id);
+
+    // Display only shows HH:MM, so sync to the minute boundary instead of re-rendering
+    // the whole header tree every second.
+    let intervalId: number | undefined;
+    let timeoutId: number | undefined;
+    const now = new Date();
+    const msToNextMinute = 60_000 - now.getSeconds() * 1000 - now.getMilliseconds();
+    timeoutId = window.setTimeout(() => {
+      update();
+      intervalId = window.setInterval(update, 60_000);
+    }, msToNextMinute);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (intervalId !== undefined) window.clearInterval(intervalId);
+    };
   }, []);
 
   return (

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Connection } from "home-assistant-js-websocket";
 import type HlsType from "hls.js";
 import { getHassAccessToken } from "../../lib/haAuth";
@@ -207,7 +207,10 @@ export default function HaCameraLive({
     !useMjpeg &&
     (webrtcEligible === null || (!(webrtcEligible === true && !webrtcFailed) && !hlsUrl));
 
-  const mjpegSrc = buildCameraProxyStreamUrl(entityId, connection, entityPicture);
+  const mjpegSrc = useMemo(
+    () => buildCameraProxyStreamUrl(entityId, connection, entityPicture),
+    [entityId, connection, entityPicture],
+  );
 
   const shellClass = compact
     ? "relative h-full min-h-0 w-full overflow-hidden bg-black"
