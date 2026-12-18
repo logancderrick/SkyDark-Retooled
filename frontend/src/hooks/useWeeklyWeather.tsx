@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -95,8 +96,19 @@ const ALLOWED_HOSTS = new Set([
   "api.zippopotam.us",
 ]);
 
-const FALLBACK_COORDS = { lat: 40.7128, lon: -74.006 };
 const WEATHER_REFRESH_MS = 30 * 60 * 1000;
+const WEATHER_RETRY_BASE_MS = 15_000;
+const WEATHER_RETRY_MAX_MS = 60_000;
+const WEATHER_RETRY_BACKOFF = 1.5;
+const WEATHER_HIDDEN_CHECK_MS = 30_000;
+
+/** Non-transient: no ZIP configured and geolocation is denied/unavailable. */
+export class WeatherLocationError extends Error {
+  constructor() {
+    super("No weather location available");
+    this.name = "WeatherLocationError";
+  }
+}
 
 function mapWeatherCode(code: number | undefined): WeeklyDay["condition"] {
   if (typeof code !== "number") return "sunny";
@@ -151,10 +163,11 @@ function buildMockWeeklyForecast(): WeeklyDay[] {
   });
 }
 
-function getCurrentPosition(): Promise<{ lat: number; lon: number }> {
+/** Resolves to the device location, or null when geolocation is denied/unavailable. */
+function getCurrentPosition(): Promise<{ lat: number; lon: number } | null> {
   return new Promise((resolve) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      resolve(FALLBACK_COORDS);
+      resolve(null);
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -164,7 +177,7 @@ function getCurrentPosition(): Promise<{ lat: number; lon: number }> {
           lon: position.coords.longitude,
         });
       },
-      () => resolve(FALLBACK_COORDS),
+      () => resolve(null),
       { timeout: 7000 }
     );
   });
@@ -561,7 +574,13 @@ async function fetchOpenMeteoWeather(
 ): Promise<{ data: WeatherData; label: string | null }> {
   const normalizedZip = normalizeUsZip(weatherZipCode);
   const zipCoords = normalizedZip ? await getCoordsFromZip(normalizedZip) : null;
-  const { lat, lon } = zipCoords ?? (await getCurrentPosition());
+  const coords = zipCoords ?? (await getCurrentPosition());
+  // Without a ZIP or granted geolocation there is no real location — never show a
+  // made-up fallback city (previously New York).
+  if (!coords) {
+    throw new WeatherLocationError();
+  }
+  const { lat, lon } = coords;
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", String(lat));
   url.searchParams.set("longitude", String(lon));
@@ -627,56 +646,111 @@ function useWeatherDataState(): WeatherDataWithMeta {
     setRefreshTick((prev) => prev + 1);
   }, []);
 
+  const retryCountRef = useRef(0);
+
   useEffect(() => {
     if (isSkydarkDemo) return;
     let cancelled = false;
+    let timer: number | undefined;
+    let inFlight = false;
+
+    const schedule = (delayMs: number) => {
+      if (cancelled) return;
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(tick, delayMs);
+    };
+
+    const tick = () => {
+      if (cancelled) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        // Page hidden: skip polling and re-check shortly.
+        schedule(WEATHER_HIDDEN_CHECK_MS);
+        return;
+      }
+      void fetchWeather();
+    };
 
     const fetchWeather = async () => {
-      if (cancelled) return;
+      if (cancelled || inFlight) return;
+      inFlight = true;
       setRefreshing(true);
       let result: { data: WeatherData; label: string | null; source: WeatherSource } | null = null;
       let lastError: string | null = null;
+      let locationUnavailable = false;
 
-      if (conn && weatherEntityId) {
-        try {
-          const ha = await fetchHaWeather(conn, weatherEntityId);
-          if (ha) result = { ...ha, source: "ha" };
-          else lastError = "Home Assistant weather entity returned no forecast";
-        } catch (err) {
-          lastError = err instanceof Error ? err.message : "Home Assistant weather request failed";
+      try {
+        if (conn && weatherEntityId) {
+          try {
+            const ha = await fetchHaWeather(conn, weatherEntityId);
+            if (ha) result = { ...ha, source: "ha" };
+            else lastError = "Home Assistant weather entity returned no forecast";
+          } catch (err) {
+            lastError = err instanceof Error ? err.message : "Home Assistant weather request failed";
+          }
         }
-      }
 
-      if (!result) {
-        try {
-          const om = await fetchOpenMeteoWeather(weatherZipCode);
-          result = { ...om, source: "open-meteo" };
-        } catch (err) {
-          lastError = err instanceof Error ? err.message : "Weather request failed";
+        if (!result) {
+          try {
+            const om = await fetchOpenMeteoWeather(weatherZipCode);
+            result = { ...om, source: "open-meteo" };
+          } catch (err) {
+            lastError = err instanceof Error ? err.message : "Weather request failed";
+            if (err instanceof WeatherLocationError) {
+              locationUnavailable = true;
+            }
+          }
         }
-      }
 
-      if (cancelled) return;
-      if (result) {
-        setWeatherData(result.data);
-        setLocationLabel(result.label);
-        setSource(result.source);
-        setError(null);
-      } else {
-        setWeatherData(null);
-        setLocationLabel(null);
-        setSource("none");
-        setError(lastError ?? "Weather unavailable");
+        if (cancelled) return;
+
+        if (result) {
+          setWeatherData(result.data);
+          setLocationLabel(result.label);
+          setSource(result.source);
+          setError(null);
+          retryCountRef.current = 0;
+          // Regular 30-min refresh with a little jitter to avoid herd effects.
+          schedule(WEATHER_REFRESH_MS + Math.floor(Math.random() * 60_000));
+        } else {
+          // Transient failure: keep last-good data (do not blank the card) and
+          // retry with exponential backoff, mirroring useSkydarkData. A missing
+          // location is permanent, so surface it and stop scheduling retries.
+          setError(lastError ?? "Weather unavailable");
+          if (locationUnavailable) {
+            retryCountRef.current = 0;
+          } else {
+            const delay = Math.min(
+              WEATHER_RETRY_BASE_MS * Math.pow(WEATHER_RETRY_BACKOFF, retryCountRef.current),
+              WEATHER_RETRY_MAX_MS,
+            );
+            retryCountRef.current += 1;
+            schedule(delay);
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setRefreshing(false);
+          setInitialFetchComplete(true);
+        }
+        inFlight = false;
       }
-      setRefreshing(false);
-      setInitialFetchComplete(true);
     };
 
+    const handleVisibility = () => {
+      if (cancelled || document.hidden) return;
+      if (timer !== undefined) window.clearTimeout(timer);
+      void fetchWeather();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    retryCountRef.current = 0;
     void fetchWeather();
-    const id = window.setInterval(() => void fetchWeather(), WEATHER_REFRESH_MS);
+
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [conn, weatherEntityId, weatherZipCode, refreshTick]);
 

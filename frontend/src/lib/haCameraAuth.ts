@@ -20,7 +20,16 @@ export function parseCameraTokenFromEntityPicture(entityPicture: string | undefi
   }
 }
 
-/** Build MJPEG stream URL with best-available auth for same-origin iframe loads. */
+/**
+ * Build MJPEG stream URL with best-available auth for same-origin iframe loads.
+ *
+ * Prefers the short-lived `?token=` from `entity_picture` (what HA issues for the
+ * proxy) and only falls back to the long-lived `access_token=<JWT>` when no token is
+ * available. Remaining limitation: a header-based auth scheme is not possible for
+ * `<img>`/`<iframe>` MJPEG loads, so when no entity token exists the JWT still ends up
+ * in the `src` query string as a last resort. Callers should memoize this per entity/tile
+ * (HaCameraLive uses `useMemo`) so the URL and JWT lookups are not recomputed every render.
+ */
 export function buildCameraProxyStreamUrl(
   entityId: string,
   connection: Connection,
@@ -29,10 +38,13 @@ export function buildCameraProxyStreamUrl(
   const origin = window.location.origin;
   const path = `/api/camera_proxy_stream/${encodeURIComponent(entityId)}`;
   const camToken = parseCameraTokenFromEntityPicture(entityPicture ?? undefined);
-  const bearer = getHassAccessToken(connection);
   const params = new URLSearchParams();
-  if (camToken) params.set("token", camToken);
-  else if (bearer) params.set("access_token", bearer);
+  if (camToken) {
+    params.set("token", camToken);
+  } else {
+    const bearer = getHassAccessToken(connection);
+    if (bearer) params.set("access_token", bearer);
+  }
   const qs = params.toString();
   return qs ? `${origin}${path}?${qs}` : `${origin}${path}`;
 }

@@ -50,6 +50,12 @@ export async function loadHaImageAsBlobUrl(
           credentials: "same-origin",
           ...(headers ? { headers } : {}),
         });
+        // A 401 only proves our credentials are dead when the request was already
+        // authenticated (Bearer header or an access_token in the URL). A 401 on the
+        // cookie-only attempt is expected for media: keep going so the Bearer / token
+        // fallbacks actually get a chance to run.
+        const alreadyAuthenticated = headers !== null || abs.includes("access_token=");
+        if (res.status === 401 && alreadyAuthenticated) return null;
         if (!res.ok) continue;
         const blob = await res.blob();
         if (blob.size === 0) continue;

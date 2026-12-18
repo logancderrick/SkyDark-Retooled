@@ -31,6 +31,10 @@ export default function HaCameraWebRtc({
   const videoRef = useRef<HTMLVideoElement>(null);
   const onFatalErrorRef = useRef(onFatalError);
   onFatalErrorRef.current = onFatalError;
+  // Mute toggling must not tear down the peer connection; keep it in a ref so the
+  // ontrack handler reads the latest value without re-running this effect.
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
 
   useEffect(() => {
     if (!active) {
@@ -49,14 +53,12 @@ export default function HaCameraWebRtc({
     /** Local ICE before `session`; first batch is merged into the offer SDP (like HA frontend). */
     const localIceQueue: RTCIceCandidate[] = [];
     let wsOfferStarted = false;
+    let iceRestart = false;
+    let restartCount = 0;
 
     const cleanup = () => {
       wsOfferStarted = false;
-      try {
-        void unsubPromise?.then((unsub) => unsub());
-      } catch {
-        // ignore
-      }
+      void unsubPromise?.then((unsub) => unsub()).catch(() => {});
       unsubPromise = null;
       sessionId = undefined;
       localIceQueue.length = 0;
@@ -143,7 +145,9 @@ export default function HaCameraWebRtc({
         const offer = await pc.createOffer({
           offerToReceiveAudio: true,
           offerToReceiveVideo: true,
+          ...(iceRestart ? { iceRestart: true } : {}),
         });
+        iceRestart = false;
         if (!peerRef.pc || cancelled) return;
 
         await pc.setLocalDescription(offer);
@@ -158,6 +162,17 @@ export default function HaCameraWebRtc({
         }
         const offerSdp = `${offer.sdp!}${sdpExtra}`;
 
+        // Unsubscribe the previous offer subscription before replacing it (e.g. on ICE
+        // restart) so HA websocket subscriptions are not leaked.
+        const previousUnsub = unsubPromise;
+        if (previousUnsub) {
+          try {
+            await previousUnsub.then((unsub) => unsub());
+          } catch {
+            // ignore — best effort cleanup
+          }
+          unsubPromise = null;
+        }
         unsubPromise = webRtcOffer(connection, entityId, offerSdp, (ev) => {
           void handleOfferEvent(ev);
         });
@@ -193,7 +208,20 @@ export default function HaCameraWebRtc({
         };
 
         pc.oniceconnectionstatechange = () => {
-          if (pc.iceConnectionState === "failed") {
+          if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+            restartCount = 0;
+          } else if (pc.iceConnectionState === "failed") {
+            // Cap consecutive ICE restarts; after two failed attempts fall back to MJPEG.
+            if (restartCount >= 2) {
+              onFatalErrorRef.current();
+              cleanup();
+              return;
+            }
+            restartCount += 1;
+            // restartIce() re-triggers `negotiationneeded`; clear the in-flight flag first
+            // or startNegotiation() returns early and the stream freezes with no fallback.
+            iceRestart = true;
+            wsOfferStarted = false;
             pc.restartIce();
           }
         };
@@ -202,7 +230,7 @@ export default function HaCameraWebRtc({
         const stream = remoteStreamRef.stream;
 
         pc.ontrack = (ev) => {
-          if (ev.track.kind === "audio" && muted) return;
+          if (ev.track.kind === "audio" && mutedRef.current) return;
           stream.addTrack(ev.track);
           const videoEl = videoRef.current;
           if (videoEl) {
@@ -223,7 +251,7 @@ export default function HaCameraWebRtc({
       cancelled = true;
       cleanup();
     };
-  }, [active, entityId, connection, muted]);
+  }, [active, entityId, connection]);
 
   const videoClass = compact
     ? "absolute inset-0 z-0 h-full w-full object-cover bg-black [transform:translateZ(0)]"
