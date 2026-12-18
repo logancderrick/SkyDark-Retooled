@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   format,
   startOfWeek,
@@ -13,6 +13,24 @@ import { getEventColorStyleForDisplay, getEventTintStyleForDisplay } from "./Eve
 import Modal from "../Common/Modal";
 
 const MAX_PREVIEW_EVENTS = 2;
+const MAX_PHONE_DOTS = 4;
+
+/** True on phone widths (<640px): month cells collapse to date + color dots. */
+function useIsPhone(): boolean {
+  const query = "(max-width: 639px)";
+  const [phone, setPhone] = useState(
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(query);
+    const onChange = () => setPhone(mq.matches);
+    onChange();
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+  return phone;
+}
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 interface MonthViewProps {
@@ -48,6 +66,7 @@ export default function MonthView({
   const weekStartTs = weekStart.getTime();
   const focusMonth = addDays(weekStart, 14);
   const [dayModalKey, setDayModalKey] = useState<string | null>(null);
+  const isPhone = useIsPhone();
 
   const days = useMemo(
     () => Array.from({ length: 28 }, (_, i) => addDays(new Date(weekStartTs), i)),
@@ -104,12 +123,62 @@ export default function MonthView({
         {days.map((d) => {
           const dayKey = format(d, "yyyy-MM-dd");
           const dayEvents = eventsByDay.get(dayKey) ?? [];
-          const visibleEvents = dayEvents.slice(0, MAX_PREVIEW_EVENTS);
+          // Keep room for the "View all" row: with overflow show one fewer chip.
+          const visibleEvents = dayEvents.slice(
+            0,
+            dayEvents.length > MAX_PREVIEW_EVENTS ? MAX_PREVIEW_EVENTS - 1 : MAX_PREVIEW_EVENTS,
+          );
           const overflowCount = dayEvents.length - visibleEvents.length;
           const isCurrentMonth = isSameMonth(d, focusMonth);
           const today = isToday(d);
           const isWeekend = d.getDay() === 0 || d.getDay() === 6;
           const dayLabel = format(d, "EEEE, MMMM d");
+
+          if (isPhone) {
+            return (
+              <button
+                key={dayKey}
+                type="button"
+                data-compact
+                onClick={() => setDayModalKey(dayKey)}
+                aria-label={`${dayLabel}: ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}. Open day`}
+                className={`flex min-h-[44px] min-w-0 flex-col items-center justify-start gap-1 overflow-hidden rounded-xl border px-0.5 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent ${
+                  today
+                    ? "border-skydark-accent bg-skydark-surface ring-1 ring-skydark-accent/35"
+                    : isWeekend
+                      ? "border-skydark-border bg-skydark-surface-muted/50"
+                      : "border-skydark-border bg-skydark-surface"
+                } ${isCurrentMonth ? "" : "opacity-65"}`}
+              >
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
+                    today ? "bg-skydark-accent text-white" : "text-skydark-text"
+                  }`}
+                >
+                  {format(d, "d")}
+                </span>
+                {dayEvents.length > 0 && (
+                  <span className="flex flex-wrap items-center justify-center gap-0.5" aria-hidden>
+                    {dayEvents.slice(0, MAX_PHONE_DOTS).map((ev) => (
+                      <span
+                        key={ev.id}
+                        className="h-2 w-2 rounded-full"
+                        style={{
+                          backgroundColor: getEventColorStyleForDisplay(ev, familyMembers, remoteCalendarColors)
+                            .borderColor,
+                        }}
+                      />
+                    ))}
+                  </span>
+                )}
+                {dayEvents.length > MAX_PHONE_DOTS && (
+                  <span className="text-[11px] font-semibold leading-none text-skydark-text-secondary">
+                    +{dayEvents.length - MAX_PHONE_DOTS}
+                  </span>
+                )}
+              </button>
+            );
+          }
 
           return (
             <div

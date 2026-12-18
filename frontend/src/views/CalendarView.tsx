@@ -305,8 +305,8 @@ export default function CalendarView() {
   return (
     <div className="h-full flex flex-col min-h-0 bg-skydark-bg">
       <CalendarDashboardTopCards />
-      <div className="mb-3 flex min-h-10 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto pb-0.5">
-        <div className="flex min-w-0 shrink-0 flex-nowrap items-center gap-2">
+      <div className="mb-3 flex min-h-10 min-w-0 shrink-0 flex-wrap items-center gap-2 pb-0.5 sm:flex-nowrap sm:overflow-x-auto">
+        <div className="flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
           <select
             value={viewMode}
             onChange={(e) => {
@@ -383,10 +383,10 @@ export default function CalendarView() {
             </>
           )}
         </div>
-        <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2 overflow-x-auto">
+        <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2 overflow-x-auto max-sm:basis-full max-sm:order-last">
           <CalendarRemoteToggles />
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             onClick={goPrev}
