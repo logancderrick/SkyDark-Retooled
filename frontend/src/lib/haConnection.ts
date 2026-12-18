@@ -151,15 +151,50 @@ function saveTokens(data: AuthDataLike | null): void {
 }
 
 let connectionPromise: Promise<Connection> | null = null;
+let currentConnection: Connection | null = null;
+let currentConnectionOwned = false;
+// Incremented by clearHAConnection() to invalidate any connection attempt still in flight.
+let connectionEpoch = 0;
+
+function onConnectionReady(): void {
+  console.debug("[SkyDark] HA WebSocket connected");
+}
+
+function onConnectionDisconnected(): void {
+  console.debug("[SkyDark] HA WebSocket disconnected");
+}
+
+/** Track the active connection and (for ones we own) attach lifecycle listeners exactly once. */
+function registerConnection(conn: Connection, owned: boolean, epoch: number): Connection {
+  if (epoch !== connectionEpoch) {
+    // A clearHAConnection() happened while this attempt was awaiting its socket. Do not store
+    // the connection or attach listeners; close it so the socket does not leak.
+    if (typeof conn.close === "function") {
+      conn.close();
+    }
+    return conn;
+  }
+  currentConnection = conn;
+  currentConnectionOwned = owned;
+  if (owned) {
+    conn.addEventListener("ready", onConnectionReady);
+    conn.addEventListener("disconnected", onConnectionDisconnected);
+  }
+  return conn;
+}
 
 export async function getHAConnection(): Promise<Connection> {
   if (connectionPromise) return connectionPromise;
 
-  connectionPromise = (async () => {
+  const epoch = connectionEpoch;
+
+  const attempt = (async () => {
     // 1. Reuse parent HA connection (fastest, no extra auth needed)
     const parentConn = getParentConnection();
     if (parentConn) {
       console.debug("[SkyDark] Reusing parent HA WebSocket connection");
+      currentConnection = parentConn;
+      currentConnectionOwned = false;
       return parentConn;
     }
 
@@ -176,13 +211,7 @@ export async function getHAConnection(): Promise<Connection> {
       const auth = createLongLivedTokenAuth(hassUrl, token);
       try {
         const conn = await createConnection({ auth });
-        conn.addEventListener("ready", () => {
-          console.debug("[SkyDark] HA WebSocket connected (dev long-lived token)");
-        });
-        conn.addEventListener("disconnected", () => {
-          console.debug("[SkyDark] HA WebSocket disconnected");
-        });
-        return conn;
+        return registerConnection(conn, true, epoch);
       } catch (err) {
         const extra =
           /\.local\b/i.test(hassUrl)
@@ -217,22 +246,34 @@ export async function getHAConnection(): Promise<Connection> {
     });
 
     const conn = await createConnection({ auth });
-    conn.addEventListener("ready", () => {
-      console.debug("[SkyDark] HA WebSocket connected (own connection)");
-    });
-    conn.addEventListener("disconnected", () => {
-      console.debug("[SkyDark] HA WebSocket disconnected");
-    });
-    return conn;
-  })().catch((err) => {
-    connectionPromise = null;
+    return registerConnection(conn, true, epoch);
+  })();
+
+  const guarded = attempt.catch((err) => {
+    // Only clear if this is still the active promise; a newer attempt may have replaced it.
+    if (connectionPromise === guarded) {
+      connectionPromise = null;
+    }
     throw err;
   });
 
-  return connectionPromise;
+  connectionPromise = guarded;
+  return guarded;
 }
 
 export function clearHAConnection(): void {
+  connectionEpoch += 1;
+  const conn = currentConnection;
+  if (conn) {
+    conn.removeEventListener("ready", onConnectionReady);
+    conn.removeEventListener("disconnected", onConnectionDisconnected);
+    // Only close connections we created; the parent HA window's live connection is not ours.
+    if (currentConnectionOwned && typeof conn.close === "function") {
+      conn.close();
+    }
+  }
+  currentConnection = null;
+  currentConnectionOwned = false;
   connectionPromise = null;
 }
 

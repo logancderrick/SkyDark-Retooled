@@ -7,13 +7,11 @@ import { useState, useEffect, useCallback, useRef } from "react";
 export function useIdleDetection(idleMinutes: number, enabled: boolean) {
   const [isIdle, setIsIdle] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleIdleRef = useRef<(() => void) | null>(null);
 
   const reset = useCallback(() => {
     setIsIdle(false);
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
+    scheduleIdleRef.current?.();
   }, []);
 
   useEffect(() => {
@@ -24,6 +22,7 @@ export function useIdleDetection(idleMinutes: number, enabled: boolean) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
       }
+      scheduleIdleRef.current = null;
       return;
     }
 
@@ -36,6 +35,7 @@ export function useIdleDetection(idleMinutes: number, enabled: boolean) {
         setIsIdle(true);
       }, delayMs);
     };
+    scheduleIdleRef.current = scheduleIdle;
 
     const lastScheduledRef = { current: 0 };
     const THROTTLE_MS = 500;
@@ -56,6 +56,7 @@ export function useIdleDetection(idleMinutes: number, enabled: boolean) {
     });
 
     return () => {
+      scheduleIdleRef.current = null;
       events.forEach((ev) => {
         window.removeEventListener(ev, onActivity);
       });

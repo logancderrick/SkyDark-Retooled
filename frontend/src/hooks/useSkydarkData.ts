@@ -35,6 +35,14 @@ function defaultRangeStart(): string {
   return formatLocalDate(new Date(Date.now() - DEFAULT_EVENT_PAST_DAYS * 24 * 60 * 60 * 1000));
 }
 
+/** Convert a single promise to a settled result so one failing fetch cannot discard the rest. */
+function settle<T>(promise: Promise<T>): Promise<PromiseSettledResult<T>> {
+  return promise.then(
+    (value) => ({ status: "fulfilled" as const, value }),
+    (reason) => ({ status: "rejected" as const, reason }),
+  );
+}
+
 export interface SkydarkDataState {
   connection: Connection | null;
   events: CalendarEvent[];
@@ -88,60 +96,94 @@ export function useSkydarkData(
       const end =
         endDate ??
         formatLocalDate(new Date(Date.now() + eventRangeDays * 24 * 60 * 60 * 1000));
-      const [
-        eventsRes,
-        tasksRes,
-        listsRes,
-        familyRes,
-        configRes,
-        appSettingsRes,
-        pointsRes,
-        rewardsRes,
-      ] = await Promise.all([
-        fetchEvents(conn, start, end),
-        fetchTasks(conn),
-        fetchLists(conn),
-        fetchFamilyMembers(conn),
-        fetchConfig(conn),
-        fetchAppSettings(conn),
-        fetchPoints(conn),
-        fetchRewards(conn),
+      const settled = await Promise.all([
+        settle(fetchEvents(conn, start, end)),
+        settle(fetchTasks(conn)),
+        settle(fetchLists(conn)),
+        settle(fetchFamilyMembers(conn)),
+        settle(fetchConfig(conn)),
+        settle(fetchAppSettings(conn)),
+        settle(fetchPoints(conn)),
+        settle(fetchRewards(conn)),
       ]);
 
-      const events: CalendarEvent[] = (eventsRes.events ?? []).map(
-        (e: SkydarkEvent) => eventToCalendarEvent(e),
-      );
-      const listItems: Record<string, SkydarkListItem[]> =
-        listsRes.list_items ?? {};
-      const cfg = configRes.config ?? {};
-      const config = {
-        panel_url: configRes.panel_url,
-        family_name: (cfg as { family_name?: string }).family_name,
-        weather_entity: (cfg as { weather_entity?: string }).weather_entity,
-        remote_calendar_entities: (cfg as { remote_calendar_entities?: string[] }).remote_calendar_entities,
-        calendar_preview_cameras: (cfg as { calendar_preview_cameras?: string[] }).calendar_preview_cameras,
-      };
+      const failedCount = settled.filter((r) => r.status === "rejected").length;
+      const error =
+        failedCount > 0
+          ? `Loaded with ${failedCount} failed data request${failedCount === 1 ? "" : "s"}.`
+          : null;
 
-      setData((prev) => ({
-        ...prev,
-        connection: conn,
-        events,
-        tasks: tasksRes.tasks ?? [],
-        lists: listsRes.lists ?? [],
-        listItems,
-        familyMembers: Array.isArray(familyRes.family_members)
-          ? familyRes.family_members
-          : [],
-        config,
-        appSettings:
-          appSettingsRes.settings && typeof appSettingsRes.settings === "object"
-            ? appSettingsRes.settings
-            : {},
-        pointsByMember: pointsRes.points_by_member ?? {},
-        rewards: rewardsRes.rewards ?? [],
-        loading: false,
-        error: null,
-      }));
+      setData((prev) => {
+        const [
+          eventsRes,
+          tasksRes,
+          listsRes,
+          familyRes,
+          configRes,
+          appSettingsRes,
+          pointsRes,
+          rewardsRes,
+        ] = settled;
+
+        const events: CalendarEvent[] =
+          eventsRes.status === "fulfilled"
+            ? (eventsRes.value.events ?? []).map((e: SkydarkEvent) => eventToCalendarEvent(e))
+            : prev.events;
+        const tasks =
+          tasksRes.status === "fulfilled" ? tasksRes.value.tasks ?? [] : prev.tasks;
+        const lists =
+          listsRes.status === "fulfilled" ? listsRes.value.lists ?? [] : prev.lists;
+        const listItems: Record<string, SkydarkListItem[]> =
+          listsRes.status === "fulfilled" ? listsRes.value.list_items ?? {} : prev.listItems;
+        const familyMembers: FamilyMember[] =
+          familyRes.status === "fulfilled"
+            ? Array.isArray(familyRes.value.family_members)
+              ? familyRes.value.family_members
+              : []
+            : prev.familyMembers;
+
+        let config = prev.config;
+        if (configRes.status === "fulfilled") {
+          const cfg = configRes.value.config ?? {};
+          config = {
+            panel_url: configRes.value.panel_url,
+            family_name: (cfg as { family_name?: string }).family_name,
+            weather_entity: (cfg as { weather_entity?: string }).weather_entity,
+            remote_calendar_entities: (cfg as { remote_calendar_entities?: string[] }).remote_calendar_entities,
+            calendar_preview_cameras: (cfg as { calendar_preview_cameras?: string[] }).calendar_preview_cameras,
+          };
+        }
+
+        const appSettings =
+          appSettingsRes.status === "fulfilled"
+            ? appSettingsRes.value.settings && typeof appSettingsRes.value.settings === "object"
+              ? appSettingsRes.value.settings
+              : {}
+            : prev.appSettings;
+
+        const pointsByMember =
+          pointsRes.status === "fulfilled"
+            ? pointsRes.value.points_by_member ?? {}
+            : prev.pointsByMember;
+        const rewards =
+          rewardsRes.status === "fulfilled" ? rewardsRes.value.rewards ?? [] : prev.rewards;
+
+        return {
+          ...prev,
+          connection: conn,
+          events,
+          tasks,
+          lists,
+          listItems,
+          familyMembers,
+          config,
+          appSettings,
+          pointsByMember,
+          rewards,
+          loading: false,
+          error,
+        };
+      });
     },
     [eventRangeDays],
   );
