@@ -244,7 +244,6 @@ async def websocket_add_photo(
             save_data_url_to_media,
             hass,
             url,
-            msg.get("filename"),
         )
         photo_id = await hass.async_add_executor_job(
             partial(
@@ -255,6 +254,8 @@ async def websocket_add_photo(
             )
         )
         connection.send_result(msg["id"], {"photo_id": photo_id})
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
     except Exception as e:
         _LOGGER.exception("websocket add_photo failed: %s", e)
         connection.send_error(msg["id"], "failed", "An error occurred saving photo.")
