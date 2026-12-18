@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   format,
   startOfWeek,
@@ -12,8 +12,14 @@ import type { FamilyMember } from "../../types/calendar";
 import { getEventColorStyleForDisplay, getEventTintStyleForDisplay } from "./EventColorPattern";
 import Modal from "../Common/Modal";
 
-const MAX_PREVIEW_EVENTS = 2;
+const MAX_PREVIEW_EVENTS = 3;
 const MAX_PHONE_DOTS = 4;
+/** Visual chip height (44px hit area comes from the data-compact ::after). */
+const CHIP_MIN_H = 36;
+/** space-y-[4px] gap between chips. */
+const CHIP_GAP = 4;
+/** pb-[6px] bottom padding of the chip scroll viewport. */
+const CHIP_LIST_PAD_BOTTOM = 6;
 
 /** True on phone widths (<640px): month cells collapse to date + color dots. */
 function useIsPhone(): boolean {
@@ -47,6 +53,8 @@ interface MonthViewProps {
   remoteCalendarColors?: Record<string, string>;
   onDateClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
+  /** Number of weeks in the grid (4 = classic month, 6 = compact month). */
+  weeks?: number;
 }
 
 function eventTimeLabel(event: CalendarEvent): string {
@@ -60,6 +68,195 @@ function eventTimeLabel(event: CalendarEvent): string {
   return `${startLabel} – ${format(end, "h:mm a")}`;
 }
 
+interface MonthDayCellProps {
+  d: Date;
+  dayEvents: CalendarEvent[];
+  familyMembers: FamilyMember[];
+  remoteCalendarColors?: Record<string, string>;
+  focusMonth: Date;
+  onDateClick?: (date: Date) => void;
+  onEventClick?: (event: CalendarEvent) => void;
+  onOpenDay: (dayKey: string) => void;
+}
+
+function MonthDayCell({
+  d,
+  dayEvents,
+  familyMembers,
+  remoteCalendarColors,
+  focusMonth,
+  onDateClick,
+  onEventClick,
+  onOpenDay,
+}: MonthDayCellProps) {
+  const dayKey = format(d, "yyyy-MM-dd");
+  // Measure THIS cell's chip viewport (not a shared/last cell), because a busy
+  // day's "View all N" footer shrinks its flex-1 viewport versus an empty cell.
+  const [chipViewportH, setChipViewportH] = useState(0);
+  const chipViewportBox = useMeasuredRef<HTMLDivElement>();
+  useEffect(() => {
+    const viewport = chipViewportBox.node;
+    if (!viewport || typeof ResizeObserver === "undefined") return;
+    const measure = () => setChipViewportH(viewport.clientHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(viewport);
+    return () => ro.disconnect();
+  }, [chipViewportBox.node]);
+
+  // A chip is a 36px visual target (44px hit area via data-compact). It may only
+  // render when it fits fully inside the scroll viewport above the "View all N"
+  // row, so it can never paint (or scroll) under that row.
+  const chipContentH = chipViewportH - CHIP_LIST_PAD_BOTTOM;
+  const roomForChipWithViewAll = chipViewportH > 0 && chipContentH >= CHIP_MIN_H + 2;
+  const maxChipsThatFit = roomForChipWithViewAll
+    ? Math.max(1, Math.floor((chipContentH + CHIP_GAP) / (CHIP_MIN_H + CHIP_GAP)))
+    : 0;
+  // Busy days (>MAX_PREVIEW_EVENTS) show at least one chip whenever the cell has
+  // room for one above the "View all N" row, up to MAX_PREVIEW_EVENTS.
+  const busyDay = dayEvents.length > MAX_PREVIEW_EVENTS;
+  const visibleEvents = busyDay
+    ? roomForChipWithViewAll
+      ? dayEvents.slice(0, Math.min(maxChipsThatFit, MAX_PREVIEW_EVENTS))
+      : []
+    : dayEvents;
+  const overflowCount = busyDay ? dayEvents.length : 0;
+  const isCurrentMonth = isSameMonth(d, focusMonth);
+  const today = isToday(d);
+  const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+  const dayLabel = format(d, "EEEE, MMMM d");
+
+  return (
+    <div
+      role="group"
+      aria-label={`${dayLabel}: ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}`}
+      className={`group flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border transition-colors ${
+        today
+          ? "border-skydark-accent bg-skydark-surface ring-1 ring-skydark-accent/35"
+          : isWeekend
+            ? "border-skydark-border bg-skydark-surface-muted/50"
+            : "border-skydark-border bg-skydark-surface"
+      } ${isCurrentMonth ? "" : "opacity-65"}`}
+    >
+      {/* Day header: date button adds an event; inline count opens the day panel */}
+      <div className="flex shrink-0 items-center justify-between gap-1 px-1.5 pb-1 pt-1.5">
+        <button
+          type="button"
+          data-compact
+          onClick={(e) => {
+            e.stopPropagation();
+            onDateClick?.(d);
+          }}
+          aria-label={`Add event on ${dayLabel}`}
+          title={`Add event on ${dayLabel}`}
+          className={`flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent ${
+            today
+              ? "bg-skydark-accent text-white shadow-sm"
+              : isCurrentMonth
+                ? "text-skydark-text hover:bg-skydark-surface-hover"
+                : "text-skydark-text-secondary hover:bg-skydark-surface-hover"
+          }`}
+        >
+          {format(d, "d")}
+        </button>
+        {dayEvents.length > 0 && (
+          <button
+            type="button"
+            data-compact
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDay(dayKey);
+            }}
+            aria-label={`View all ${dayEvents.length} events on ${dayLabel}`}
+            className="flex h-5 shrink-0 items-center justify-center rounded-full bg-skydark-surface-muted px-1.5 text-xs font-semibold tabular-nums text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+          >
+            {dayEvents.length}
+          </button>
+        )}
+      </div>
+
+      {/* Scrollable event list. Touch-friendly chips, native momentum scroll. */}
+      <div
+        ref={chipViewportBox.ref}
+        className="month-cell-viewport skydark-day-scroll min-h-0 flex-1 space-y-[4px] overflow-y-auto overflow-x-hidden overscroll-contain px-1.5 pb-[6px]"
+        style={{ touchAction: "pan-y" }}
+      >
+        {dayEvents.length === 0 ? (
+          <button
+            type="button"
+            data-compact
+            onClick={(e) => {
+              e.stopPropagation();
+              onDateClick?.(d);
+            }}
+            aria-label={`Add event on ${dayLabel}`}
+            className="h-full w-full rounded-lg px-2 py-1 text-xs font-medium text-skydark-text-secondary opacity-60 transition-opacity hover:bg-skydark-surface-hover focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+          >
+            + Add
+          </button>
+        ) : (
+          visibleEvents.map((ev) => {
+            const tint = getEventTintStyleForDisplay(
+              ev,
+              familyMembers,
+              remoteCalendarColors,
+            );
+            const { borderColor } = getEventColorStyleForDisplay(
+              ev,
+              familyMembers,
+              remoteCalendarColors,
+            );
+            const timeLabel = eventTimeLabel(ev);
+            return (
+              <button
+                key={ev.id}
+                type="button"
+                data-compact
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEventClick?.(ev);
+                }}
+                title={`${ev.title}${timeLabel ? ` · ${timeLabel}` : ""}`}
+                aria-label={`${ev.title}${timeLabel ? `, ${timeLabel}` : ""}`}
+                className="flex h-[36px] w-full min-w-0 items-center gap-1.5 rounded-lg border border-skydark-border/60 px-1.5 text-left transition-all hover:shadow-sm active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                style={{
+                  ...tint,
+                  borderLeftWidth: 4,
+                  borderLeftColor: borderColor,
+                }}
+              >
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-skydark-text">
+                  {!ev.all_day && timeLabel && (
+                    <span className="text-xs font-semibold tabular-nums text-skydark-text-secondary">
+                      {timeLabel.split(" – ")[0]} ·{" "}
+                    </span>
+                  )}
+                  {ev.title}
+                </span>
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      {overflowCount > 0 && (
+        <button
+          type="button"
+          data-compact
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenDay(dayKey);
+          }}
+          aria-label={`Show all ${dayEvents.length} events on ${dayLabel}`}
+          className="month-view-all-row mx-1.5 mb-1.5 flex h-7 shrink-0 flex-none items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-xs font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+        >
+          View all {dayEvents.length}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function MonthView({
   currentDate,
   events,
@@ -67,54 +264,21 @@ export default function MonthView({
   remoteCalendarColors,
   onDateClick,
   onEventClick,
+  weeks = 4,
 }: MonthViewProps) {
   const weekStart = startOfWeek(currentDate);
   const weekStartTs = weekStart.getTime();
-  const focusMonth = addDays(weekStart, 14);
+  const totalDays = weeks * 7;
+  const focusMonth = addDays(weekStart, Math.floor(totalDays / 2));
   const [dayModalKey, setDayModalKey] = useState<string | null>(null);
   const isPhone = useIsPhone();
-  const gridRef = useRef<HTMLDivElement | null>(null);
-  // Measured geometry inside a day cell decides whether a busy day can show one
-  // chip above the "View all N" row. Heights are read from the real DOM (header
-  // and row refs + ResizeObserver) so the wall/TV root font scaling at >=1920px
-  // can't skew the estimate the way the old hard-coded 148px cellH threshold did.
-  const [dayHeaderH, setDayHeaderH] = useState(0);
-  const [cellH, setCellH] = useState(0);
-  const [viewAllRowH, setViewAllRowH] = useState(0);
-  const dayHeaderBox = useMeasuredRef<HTMLDivElement>();
-  const viewAllBox = useMeasuredRef<HTMLButtonElement>();
-  useEffect(() => {
-    const grid = gridRef.current;
-    const dayHeader = dayHeaderBox.node;
-    const viewAll = viewAllBox.node;
-    if (typeof ResizeObserver === "undefined" || (!grid && !dayHeader && !viewAll)) return;
-    const measureAll = () => {
-      if (grid) setCellH(grid.clientHeight / 4);
-      if (dayHeader) setDayHeaderH(dayHeader.getBoundingClientRect().height);
-      if (viewAll) setViewAllRowH(viewAll.getBoundingClientRect().height);
-    };
-    measureAll();
-    const ro = new ResizeObserver(measureAll);
-    if (grid) ro.observe(grid);
-    if (dayHeader) ro.observe(dayHeader);
-    if (viewAll) ro.observe(viewAll);
-    return () => ro.disconnect();
-  }, [isPhone, dayHeaderBox.node, viewAllBox.node]);
-  // A chip is a 44px touch target: it may only render when the cell fits the
-  // header, the chip and the "View all" row without the chip painting under the
-  // row. 2px safety margin absorbs sub-pixel layout rounding.
-  const roomForChipWithViewAll =
-    cellH > 0 &&
-    dayHeaderH > 0 &&
-    viewAllRowH > 0 &&
-    cellH - dayHeaderH - viewAllRowH >= 44 + 2;
   const days = useMemo(
-    () => Array.from({ length: 28 }, (_, i) => addDays(new Date(weekStartTs), i)),
-    [weekStartTs],
+    () => Array.from({ length: totalDays }, (_, i) => addDays(new Date(weekStartTs), i)),
+    [weekStartTs, totalDays],
   );
 
   // Group events into a day -> events[] map once per render instead of scanning
-  // the full event list for every cell (28x).
+  // the full event list for every cell.
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     for (const d of days) map.set(format(d, "yyyy-MM-dd"), []);
@@ -151,23 +315,20 @@ export default function MonthView({
         {WEEKDAYS.map((wd) => (
           <div
             key={wd}
-            className="rounded-lg bg-skydark-surface-muted py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-skydark-text-secondary"
+            className="rounded-lg bg-skydark-surface-muted py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-skydark-text-secondary"
           >
             {wd}
           </div>
         ))}
       </div>
 
-      {/* 4-week grid that fills the available height; each day scrolls internally */}
-      <div ref={gridRef} className="grid min-h-0 flex-1 grid-cols-7 grid-rows-4 gap-1 sm:gap-2">
+      {/* Month grid that fills the available height; each day scrolls internally */}
+      <div
+        className={`grid min-h-0 flex-1 grid-cols-7 gap-1 sm:gap-2 ${weeks === 6 ? "grid-rows-6" : "grid-rows-4"}`}
+      >
         {days.map((d) => {
           const dayKey = format(d, "yyyy-MM-dd");
           const dayEvents = eventsByDay.get(dayKey) ?? [];
-          // Cells are short: when there are more than MAX_PREVIEW_EVENTS events, show none and let the
-          // full-width "View all N" row stand in, so no chip can ever paint under it.
-          const visibleEvents =
-            dayEvents.length > MAX_PREVIEW_EVENTS ? (roomForChipWithViewAll ? dayEvents.slice(0, 1) : []) : dayEvents;
-          const overflowCount = dayEvents.length > MAX_PREVIEW_EVENTS ? dayEvents.length : 0;
           const isCurrentMonth = isSameMonth(d, focusMonth);
           const today = isToday(d);
           const isWeekend = d.getDay() === 0 || d.getDay() === 6;
@@ -211,7 +372,7 @@ export default function MonthView({
                   </span>
                 )}
                 {dayEvents.length > MAX_PHONE_DOTS && (
-                  <span className="text-[11px] font-semibold leading-none text-skydark-text-secondary">
+                  <span className="text-xs font-semibold leading-none text-skydark-text-secondary">
                     +{dayEvents.length - MAX_PHONE_DOTS}
                   </span>
                 )}
@@ -220,134 +381,17 @@ export default function MonthView({
           }
 
           return (
-            <div
+            <MonthDayCell
               key={dayKey}
-              role="group"
-              aria-label={`${dayLabel}: ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}`}
-              className={`group flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border transition-colors ${
-                today
-                  ? "border-skydark-accent bg-skydark-surface ring-1 ring-skydark-accent/35"
-                  : isWeekend
-                    ? "border-skydark-border bg-skydark-surface-muted/50"
-                    : "border-skydark-border bg-skydark-surface"
-              } ${isCurrentMonth ? "" : "opacity-65"}`}
-            >
-              {/* Day header: date button adds an event; count opens the day panel */}
-              <div ref={dayHeaderBox.ref} className="flex shrink-0 items-center justify-between gap-1 px-1.5 pb-1 pt-1.5">
-                <button
-                  type="button"
-                  data-compact
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDateClick?.(d);
-                  }}
-                  aria-label={`Add event on ${dayLabel}`}
-                  title={`Add event on ${dayLabel}`}
-                  className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent sm:h-8 sm:w-8 sm:min-h-8 sm:min-w-8 sm:text-[13px] ${
-                    today
-                      ? "bg-skydark-accent text-white shadow-sm"
-                      : isCurrentMonth
-                        ? "text-skydark-text hover:bg-skydark-surface-hover"
-                        : "text-skydark-text-secondary hover:bg-skydark-surface-hover"
-                  }`}
-                >
-                  {format(d, "d")}
-                </button>
-                {dayEvents.length > 0 && (
-                  <button
-                    type="button"
-                    data-compact
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDayModalKey(dayKey);
-                    }}
-                    aria-label={`View all ${dayEvents.length} events on ${dayLabel}`}
-                    className="min-h-[44px] min-w-[44px] rounded-full bg-skydark-surface-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent sm:min-h-0 sm:min-w-0"
-                  >
-                    {dayEvents.length}
-                  </button>
-                )}
-              </div>
-
-              {/* Scrollable event list. Touch-friendly chips, native momentum scroll. */}
-              <div
-                className="month-cell-viewport skydark-day-scroll min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain px-1.5 pb-1.5"
-                style={{ touchAction: "pan-y" }}
-              >
-                {dayEvents.length === 0 ? (
-                  <button
-                    type="button"
-                    data-compact
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDateClick?.(d);
-                    }}
-                    aria-label={`Add event on ${dayLabel}`}
-                    className="h-full w-full rounded-lg px-2 py-1 text-xs font-medium text-skydark-text-secondary opacity-60 transition-opacity hover:bg-skydark-surface-hover focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
-                  >
-                    + Add
-                  </button>
-                ) : (
-                  visibleEvents.map((ev) => {
-                    const tint = getEventTintStyleForDisplay(
-                      ev,
-                      familyMembers,
-                      remoteCalendarColors,
-                    );
-                    const { borderColor } = getEventColorStyleForDisplay(
-                      ev,
-                      familyMembers,
-                      remoteCalendarColors,
-                    );
-                    const timeLabel = eventTimeLabel(ev);
-                    return (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        data-compact
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEventClick?.(ev);
-                        }}
-                        title={`${ev.title}${timeLabel ? ` · ${timeLabel}` : ""}`}
-                        aria-label={`${ev.title}${timeLabel ? `, ${timeLabel}` : ""}`}
-                        className="flex min-h-[44px] w-full min-w-0 items-center gap-1.5 rounded-lg border border-skydark-border/60 px-1.5 py-1 text-left transition-all hover:shadow-sm active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
-                        style={{
-                          ...tint,
-                          borderLeftWidth: 4,
-                          borderLeftColor: borderColor,
-                        }}
-                      >
-                        {!ev.all_day && timeLabel && (
-                          <span className="shrink-0 text-[10px] font-semibold tabular-nums text-skydark-text-secondary">
-                            {timeLabel.split(" – ")[0]}
-                          </span>
-                        )}
-                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-skydark-text">
-                          {ev.title}
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-
-              {overflowCount > 0 && (
-                <button
-                  ref={viewAllBox.ref}
-                  type="button"
-                  data-compact
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDayModalKey(dayKey);
-                  }}
-                  aria-label={`Show all ${dayEvents.length} events on ${dayLabel}`}
-                  className="month-view-all-row mx-1.5 mb-1.5 flex min-h-[44px] min-w-[44px] shrink-0 flex-none items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-[11px] font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
-                >
-                  View all {dayEvents.length}
-                </button>
-              )}
-            </div>
+              d={d}
+              dayEvents={dayEvents}
+              familyMembers={familyMembers}
+              remoteCalendarColors={remoteCalendarColors}
+              focusMonth={focusMonth}
+              onDateClick={onDateClick}
+              onEventClick={onEventClick}
+              onOpenDay={setDayModalKey}
+            />
           );
         })}
       </div>

@@ -35,47 +35,18 @@ export default class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
       return (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "100vh",
-            background: "#F8FAFB",
-            color: "#2B3A4A",
-            fontFamily: "'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-            padding: "2rem",
-            textAlign: "center",
-            gap: "1rem",
-          }}
-        >
-          <div style={{ fontSize: "2rem" }}>⚠️</div>
-          <h2 style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0 }}>
-            Something went wrong
-          </h2>
-          <p style={{ fontSize: "0.875rem", color: "#6B7C8F", margin: 0, maxWidth: 400 }}>
+        <div className="flex h-screen flex-col items-center justify-center gap-4 bg-skydark-bg px-8 text-center text-skydark-text font-sans">
+          <div className="text-4xl">⚠️</div>
+          <h2 className="text-xl font-semibold">Something went wrong</h2>
+          <p className="max-w-sm text-sm text-skydark-text-secondary">
             {this.state.error?.message ?? "An unexpected error occurred."}
           </p>
-          <a
-            href="#/calendar"
-            style={{ color: "#3B9BBF", fontWeight: 600, marginTop: "0.25rem" }}
-          >
+          <a href="#/calendar" className="mt-1 font-semibold text-skydark-accent">
             Go to Calendar
           </a>
           <button
             onClick={() => this.setState({ hasError: false, error: null })}
-            style={{
-              marginTop: "0.5rem",
-              padding: "0.5rem 1.25rem",
-              borderRadius: 8,
-              border: "none",
-              background: "#3B9BBF",
-              color: "#fff",
-              fontWeight: 600,
-              cursor: "pointer",
-              fontSize: "0.875rem",
-            }}
+            className="mt-2 rounded-lg bg-skydark-accent px-5 py-2 font-semibold text-white"
           >
             Try again
           </button>

@@ -266,13 +266,15 @@ export default function CalendarView() {
     });
   };
 
+  const isMonth = viewMode === "month" || viewMode === "month6";
+  const monthStep = viewMode === "month6" ? 6 : 4;
   const goPrev = () => {
-    if (viewMode === "month") setCurrentDate((d) => subWeeks(startOfWeek(d), 4));
+    if (isMonth) setCurrentDate((d) => subWeeks(startOfWeek(d), monthStep));
     else if (viewMode === "week") setCurrentDate((d) => subWeeks(d, 1));
     else setCurrentDate((d) => subDays(d, 1));
   };
   const goNext = () => {
-    if (viewMode === "month") setCurrentDate((d) => addWeeks(startOfWeek(d), 4));
+    if (isMonth) setCurrentDate((d) => addWeeks(startOfWeek(d), monthStep));
     else if (viewMode === "week") setCurrentDate((d) => addWeeks(d, 1));
     else setCurrentDate((d) => addDays(d, 1));
   };
@@ -289,7 +291,13 @@ export default function CalendarView() {
 
   const weekStart = startOfWeek(currentDate);
   const focusMonthDate =
-    viewMode === "month" ? addDays(weekStart, 14) : viewMode === "week" ? addDays(weekStart, 3) : currentDate;
+    viewMode === "month6"
+      ? addDays(weekStart, 21)
+      : viewMode === "month"
+        ? addDays(weekStart, 14)
+        : viewMode === "week"
+          ? addDays(weekStart, 3)
+          : currentDate;
   const monthIndex = focusMonthDate.getMonth();
   const yearIndex = focusMonthDate.getFullYear();
   const yearOptions = useMemo(() => {
@@ -310,10 +318,10 @@ export default function CalendarView() {
           <select
             value={viewMode}
             onChange={(e) => {
-              const mode = e.target.value as "month" | "week" | "day";
+              const mode = e.target.value as CalendarViewMode;
               setViewMode(mode);
               const now = new Date();
-              if (mode === "month") setCurrentDate(now);
+              if (mode === "month" || mode === "month6") setCurrentDate(now);
               else if (mode === "week") setCurrentDate(startOfWeek(now));
               else if (mode === "day") setCurrentDate(now);
             }}
@@ -321,10 +329,11 @@ export default function CalendarView() {
             aria-label="Calendar view"
           >
             <option value="month">4 weeks</option>
+            <option value="month6">6 weeks</option>
             <option value="week">Week</option>
             <option value="day">Day</option>
           </select>
-          {viewMode === "month" && (
+          {isMonth && (
             <>
               <label className="sr-only" htmlFor="cal-month">
                 Month
@@ -416,12 +425,13 @@ export default function CalendarView() {
       <div className="flex min-h-0 flex-1 flex-col gap-4 xl:flex-row xl:items-stretch xl:gap-6">
         <div
           className={`flex min-h-0 min-w-0 flex-1 flex-col bg-skydark-bg ${
-            viewMode === "month" ? "overflow-hidden" : "overflow-y-auto overscroll-contain"
+            isMonth ? "overflow-hidden" : "overflow-y-auto overscroll-contain"
           }`}
         >
-          {viewMode === "month" && (
+          {isMonth && (
             <MonthView
               currentDate={currentDate}
+              weeks={viewMode === "month6" ? 6 : 4}
               events={filteredEvents}
               familyMembers={familyMembers}
               remoteCalendarColors={settings.remoteCalendarColors}

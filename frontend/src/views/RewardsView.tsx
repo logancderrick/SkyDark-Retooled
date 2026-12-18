@@ -4,6 +4,7 @@ import { useSkydarkDataContext } from "../contexts/SkydarkDataContext";
 import PinPrompt from "../components/Common/PinPrompt";
 import RewardModal from "../components/Common/RewardModal";
 import FloatingActionButton from "../components/Common/FloatingActionButton";
+import { StarIcon } from "../components/Layout/SidebarIcons";
 import { serviceRedeemReward, serviceAddReward, deleteReward } from "../lib/skyDarkApi";
 import type { Reward } from "../types/rewards";
 import { useToast } from "../contexts/ToastContext";
@@ -219,6 +220,20 @@ export default function RewardsView() {
         </div>
         <div>
           <h3 className="text-sm font-medium text-skydark-text-secondary mb-3">Redeem</h3>
+          {rewards.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-skydark-border bg-skydark-surface px-6 py-10 text-center">
+              <StarIcon className="h-10 w-10 text-skydark-text-secondary/70" />
+              <div>
+                <p className="text-base font-medium text-skydark-text">No rewards yet</p>
+                <p className="mt-1 text-sm text-skydark-text-secondary">
+                  Add a reward your family can redeem with points.
+                </p>
+              </div>
+              <button type="button" onClick={requestAddReward} className="btn-primary min-h-[44px]">
+                Add reward
+              </button>
+            </div>
+          ) : (
           <ul className="space-y-2">
             {rewards.map((r) => {
               const eligibleMembers = familyMembers.filter((m) => (points[m.id] ?? 0) >= r.points);
@@ -272,6 +287,7 @@ export default function RewardsView() {
               );
             })}
           </ul>
+          )}
         </div>
       </div>
 

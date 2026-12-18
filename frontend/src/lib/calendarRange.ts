@@ -1,6 +1,6 @@
 import { addDays, startOfWeek } from "date-fns";
 
-export type CalendarViewMode = "month" | "week" | "day";
+export type CalendarViewMode = "month" | "month6" | "week" | "day";
 
 /** Local calendar date as YYYY-MM-DD (avoids UTC shifting events to the wrong day). */
 export function formatLocalDate(date: Date): string {
@@ -21,9 +21,9 @@ export function getVisibleEventRange(
 ): { start: string; end: string } {
   let start: Date;
   let end: Date;
-  if (viewMode === "month") {
+  if (viewMode === "month" || viewMode === "month6") {
     start = startOfWeek(currentDate);
-    end = addDays(start, 27);
+    end = addDays(start, viewMode === "month6" ? 41 : 27);
   } else if (viewMode === "week") {
     start = startOfWeek(currentDate);
     end = addDays(start, 6);

@@ -81,8 +81,8 @@ export default function Header({
 
   return (
     <header
-      className="px-4 sm:px-6 py-3 sm:py-4 border-b border-skydark-border bg-skydark-bg"
-      style={{ minHeight: 80 }}
+      className="px-4 sm:px-6 py-3 sm:py-2 border-b border-skydark-border bg-skydark-bg"
+      style={{ minHeight: 64 }}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-wrap">

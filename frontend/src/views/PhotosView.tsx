@@ -9,6 +9,7 @@ import { fileToCompressedDataUrl } from "../lib/imageUpload";
 import { isSkydarkDemo } from "../lib/demoMode";
 import { DEMO_PHOTOS } from "../dev/demoSkydarkData";
 import CalendarCameraPreview from "../components/Calendar/CalendarCameraPreview";
+import { PhotosIcon } from "../components/Layout/SidebarIcons";
 
 type PhotoItem = {
   id: string;
@@ -235,6 +236,7 @@ export default function PhotosView() {
 
       {!loading && photos.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-skydark-border bg-skydark-surface px-6 py-12 text-center">
+          <PhotosIcon className="h-10 w-10 text-skydark-text-secondary/70" />
           <p className="text-base font-medium text-skydark-text">No photos yet</p>
           <p className="text-sm text-skydark-text-secondary">
             Upload photos to fill this page. Sleep mode (photo screensaver) turns on once you have at least one.

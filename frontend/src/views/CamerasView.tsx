@@ -6,6 +6,7 @@ import { getStatesOrDemo } from "../lib/demoHassStates";
 import { isSkydarkDemo } from "../lib/demoMode";
 import HaCameraLive from "../components/Cameras/HaCameraLive";
 import { cleanCameraName } from "../lib/cameraUtils";
+import { CameraIcon } from "../components/Layout/SidebarIcons";
 
 /** Hidden from the grid (e.g. vacuum map render entities, not real security feeds). */
 const EXCLUDED_CAMERA_ENTITIES = new Set(["camera.l40_ultra_map", "camera.l40_ultra_map_1"]);
@@ -23,6 +24,7 @@ export default function CamerasView() {
   const [cameras, setCameras] = useState<HassEntity[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fullscreenCam, setFullscreenCam] = useState<HassEntity | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const closeFullscreen = useCallback(() => setFullscreenCam(null), []);
 
@@ -61,7 +63,7 @@ export default function CamerasView() {
     return () => {
       cancelled = true;
     };
-  }, [conn, isSkydarkDemo]);
+  }, [conn, isSkydarkDemo, reloadTick]);
 
   const sorted = useMemo(
     () =>
@@ -101,10 +103,18 @@ export default function CamerasView() {
   if (sorted.length === 0) {
     return (
       <div className="h-full flex flex-col items-center justify-center p-8 text-center max-w-md mx-auto">
+        <CameraIcon className="mb-3 h-10 w-10 text-skydark-text-secondary/70" />
         <p className="text-skydark-text font-medium mb-2">No cameras found</p>
         <p className="text-sm text-skydark-text-secondary">
           Add a camera integration in Home Assistant, then open this page again.
         </p>
+        <button
+          type="button"
+          onClick={() => setReloadTick((t) => t + 1)}
+          className="btn-secondary mt-4 min-h-[44px]"
+        >
+          Refresh
+        </button>
       </div>
     );
   }
