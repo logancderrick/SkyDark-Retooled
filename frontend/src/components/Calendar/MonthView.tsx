@@ -33,6 +33,12 @@ function useIsPhone(): boolean {
 }
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+/** Ref whose current node is published as state, so effects can observe it once attached. */
+function useMeasuredRef<T extends Element>() {
+  const [node, setNode] = useState<T | null>(null);
+  return { node, ref: setNode };
+}
+
 interface MonthViewProps {
   currentDate: Date;
   events: CalendarEvent[];
@@ -68,17 +74,40 @@ export default function MonthView({
   const [dayModalKey, setDayModalKey] = useState<string | null>(null);
   const isPhone = useIsPhone();
   const gridRef = useRef<HTMLDivElement | null>(null);
+  // Measured geometry inside a day cell decides whether a busy day can show one
+  // chip above the "View all N" row. Heights are read from the real DOM (header
+  // and row refs + ResizeObserver) so the wall/TV root font scaling at >=1920px
+  // can't skew the estimate the way the old hard-coded 148px cellH threshold did.
+  const [dayHeaderH, setDayHeaderH] = useState(0);
   const [cellH, setCellH] = useState(0);
+  const [viewAllRowH, setViewAllRowH] = useState(0);
+  const dayHeaderBox = useMeasuredRef<HTMLDivElement>();
+  const viewAllBox = useMeasuredRef<HTMLButtonElement>();
   useEffect(() => {
-    const el = gridRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setCellH(el.clientHeight / 4));
-    ro.observe(el);
+    const grid = gridRef.current;
+    const dayHeader = dayHeaderBox.node;
+    const viewAll = viewAllBox.node;
+    if (typeof ResizeObserver === "undefined" || (!grid && !dayHeader && !viewAll)) return;
+    const measureAll = () => {
+      if (grid) setCellH(grid.clientHeight / 4);
+      if (dayHeader) setDayHeaderH(dayHeader.getBoundingClientRect().height);
+      if (viewAll) setViewAllRowH(viewAll.getBoundingClientRect().height);
+    };
+    measureAll();
+    const ro = new ResizeObserver(measureAll);
+    if (grid) ro.observe(grid);
+    if (dayHeader) ro.observe(dayHeader);
+    if (viewAll) ro.observe(viewAll);
     return () => ro.disconnect();
-  }, [isPhone]);
-  // header (44) + one chip (44) + "View all" row (44) + gaps
-  const roomForChipWithViewAll = cellH >= 148;
-
+  }, [isPhone, dayHeaderBox.node, viewAllBox.node]);
+  // A chip is a 44px touch target: it may only render when the cell fits the
+  // header, the chip and the "View all" row without the chip painting under the
+  // row. 2px safety margin absorbs sub-pixel layout rounding.
+  const roomForChipWithViewAll =
+    cellH > 0 &&
+    dayHeaderH > 0 &&
+    viewAllRowH > 0 &&
+    cellH - dayHeaderH - viewAllRowH >= 44 + 2;
   const days = useMemo(
     () => Array.from({ length: 28 }, (_, i) => addDays(new Date(weekStartTs), i)),
     [weekStartTs],
@@ -204,7 +233,7 @@ export default function MonthView({
               } ${isCurrentMonth ? "" : "opacity-65"}`}
             >
               {/* Day header: date button adds an event; count opens the day panel */}
-              <div className="flex shrink-0 items-center justify-between gap-1 px-1.5 pb-1 pt-1.5">
+              <div ref={dayHeaderBox.ref} className="flex shrink-0 items-center justify-between gap-1 px-1.5 pb-1 pt-1.5">
                 <button
                   type="button"
                   data-compact
@@ -214,7 +243,7 @@ export default function MonthView({
                   }}
                   aria-label={`Add event on ${dayLabel}`}
                   title={`Add event on ${dayLabel}`}
-                  className={`flex h-11 w-11 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent ${
+                  className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent sm:h-8 sm:w-8 sm:min-h-8 sm:min-w-8 sm:text-[13px] ${
                     today
                       ? "bg-skydark-accent text-white shadow-sm"
                       : isCurrentMonth
@@ -233,7 +262,7 @@ export default function MonthView({
                       setDayModalKey(dayKey);
                     }}
                     aria-label={`View all ${dayEvents.length} events on ${dayLabel}`}
-                    className="min-h-[44px] min-w-[44px] rounded-full bg-skydark-surface-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                    className="min-h-[44px] min-w-[44px] rounded-full bg-skydark-surface-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent sm:min-h-0 sm:min-w-0"
                   >
                     {dayEvents.length}
                   </button>
@@ -242,7 +271,7 @@ export default function MonthView({
 
               {/* Scrollable event list. Touch-friendly chips, native momentum scroll. */}
               <div
-                className="skydark-day-scroll min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain px-1.5 pb-1.5"
+                className="month-cell-viewport skydark-day-scroll min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain px-1.5 pb-1.5"
                 style={{ touchAction: "pan-y" }}
               >
                 {dayEvents.length === 0 ? (
@@ -305,6 +334,7 @@ export default function MonthView({
 
               {overflowCount > 0 && (
                 <button
+                  ref={viewAllBox.ref}
                   type="button"
                   data-compact
                   onClick={(e) => {
@@ -312,7 +342,7 @@ export default function MonthView({
                     setDayModalKey(dayKey);
                   }}
                   aria-label={`Show all ${dayEvents.length} events on ${dayLabel}`}
-                  className="mx-1.5 mb-1.5 flex min-h-[44px] min-w-[44px] shrink-0 flex-none items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-[11px] font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                  className="month-view-all-row mx-1.5 mb-1.5 flex min-h-[44px] min-w-[44px] shrink-0 flex-none items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-[11px] font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
                 >
                   View all {dayEvents.length}
                 </button>

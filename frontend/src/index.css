@@ -172,3 +172,28 @@ a[data-compact]::after,
   border-radius: 9999px;
   background-color: color-mix(in srgb, var(--sd-text-secondary) 35%, transparent);
 }
+
+/* Wall/TV sizing at >=1920px.
+   The unlayered data-compact reset above pins buttons to 36/44px at ALL widths
+   (it deliberately overrides the arbitrary min-h/min-w utilities), so the
+   month-cell knobs + cell margins need explicit overrides here to keep the
+   month grid looking right on 4K. Plain (non-variant) class selectors only:
+   the arbitrary [ ]: variants never match compound selectors like this. */
+@media (min-width: 1920px) {
+  [role="group"] [aria-label^="Add event on"] {
+    height: 36px;
+    width: 36px;
+    min-height: 36px;
+    min-width: 36px;
+  }
+  .month-view-all-row {
+    min-height: 38px;
+    min-width: 38px;
+    margin-bottom: 3px !important;
+    margin-left: 6px !important;
+    margin-right: 6px !important;
+  }
+  .month-cell-viewport {
+    padding-bottom: 6px !important;
+  }
+}
