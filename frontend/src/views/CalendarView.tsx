@@ -11,7 +11,11 @@ import { useSkydarkDataContext } from "../contexts/SkydarkDataContext";
 import PinPrompt from "../components/Common/PinPrompt";
 import FloatingActionButton from "../components/Common/FloatingActionButton";
 import { usePinGate } from "../hooks/usePinGate";
-import { pushEventToHaCalendar, serviceAddEvent } from "../lib/skyDarkApi";
+import { pushEventToHaCalendar, serviceAddEvent, serviceDeleteEvent, serviceUpdateEvent } from "../lib/skyDarkApi";
+import { getVisibleEventRange, type CalendarViewMode } from "../lib/calendarRange";
+import { buildEventUpdatePayload } from "../lib/eventUpdatePayload";
+import { useToast } from "../contexts/ToastContext";
+import { isSkydarkDemo } from "../lib/demoMode";
 import type { CalendarEvent } from "../types/calendar";
 
 const FALLBACK_EVENTS: CalendarEvent[] = [];
@@ -24,7 +28,8 @@ const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
 export default function CalendarView() {
   const skydark = useSkydarkDataContext();
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<"month" | "week" | "day">("month");
+  const [viewMode, setViewMode] = useState<CalendarViewMode>("month");
+  const { showToast } = useToast();
   const [localOverrides, setLocalOverrides] = useState<{ events: CalendarEvent[]; deleted: Set<string> }>({
     events: [],
     deleted: new Set(),
@@ -60,7 +65,25 @@ export default function CalendarView() {
   const weekViewRef = useRef<WeekViewRef>(null);
   const dayViewRef = useRef<DayViewRef>(null);
 
-  const serverEvents = skydark?.data?.connection ? (skydark.data.events ?? []) : FALLBACK_EVENTS;
+  const connection = skydark?.data?.connection ?? null;
+  const refetchEvents = skydark?.refetchEvents;
+
+  const visibleRange = useMemo(
+    () => getVisibleEventRange(currentDate, viewMode),
+    [currentDate, viewMode],
+  );
+
+  // Keep the loaded events in sync with the visible calendar window (past and future),
+  // not just the initial "today .. +60 days" range from the shared data hook.
+  useEffect(() => {
+    if (!connection || !refetchEvents) return;
+    const timer = window.setTimeout(() => {
+      void refetchEvents(visibleRange.start, visibleRange.end);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [connection, refetchEvents, visibleRange.start, visibleRange.end]);
+
+  const serverEvents = connection || isSkydarkDemo ? (skydark?.data?.events ?? []) : FALLBACK_EVENTS;
   const events = serverEvents
     .filter((e) => !localOverrides.deleted.has(e.id))
     .map((e) => localOverrides.events.find((o) => o.id === e.id) ?? e);
@@ -108,9 +131,10 @@ export default function CalendarView() {
             description: data.description,
             location: data.location,
           });
-          await skydark?.refetchEvents();
+          await skydark?.refetchEvents(visibleRange.start, visibleRange.end);
         } catch (err) {
           console.error("[SkyDark] Failed to create event on Home Assistant calendar:", err);
+          showToast("Could not create event on the Home Assistant calendar.");
         }
       }
       setEventModalOpen(false);
@@ -134,7 +158,7 @@ export default function CalendarView() {
             description: data.description,
             location: data.location,
           });
-          await skydark?.refetchEvents();
+          await skydark?.refetchEvents(visibleRange.start, visibleRange.end);
           const pushId = settings.pushEventsToCalendarEntityId?.trim();
           if (pushId?.startsWith("calendar.")) {
             try {
@@ -152,6 +176,7 @@ export default function CalendarView() {
           }
         } catch (err) {
           console.error("[SkyDark] Failed to add event:", err);
+          showToast(err instanceof Error ? err.message : "Could not save event.");
           const newEvent: CalendarEvent = {
             id: String(Date.now()),
             title,
@@ -178,12 +203,30 @@ export default function CalendarView() {
         setLocalOverrides((prev) => ({ ...prev, events: [...prev.events, newEvent] }));
       }
     } else if (data.id) {
+      const existing = serverEvents.find((e) => e.id === data.id);
+      const isRemote = Boolean(existing?.external_source);
       setLocalOverrides((prev) => ({
         ...prev,
         events: prev.events.some((e) => e.id === data.id)
           ? prev.events.map((e) => (e.id === data.id ? { ...e, ...data } : e))
-          : [...prev.events, { ...serverEvents.find((e) => e.id === data.id), ...data } as CalendarEvent],
+          : [...prev.events, { ...existing, ...data } as CalendarEvent],
       }));
+      if (conn && !isRemote) {
+        try {
+          await serviceUpdateEvent(conn, buildEventUpdatePayload(data.id, data));
+          await skydark?.refetchEvents(visibleRange.start, visibleRange.end);
+          setLocalOverrides((prev) => ({
+            ...prev,
+            events: prev.events.filter((e) => e.id !== data.id),
+          }));
+        } catch (err) {
+          setLocalOverrides((prev) => ({
+            ...prev,
+            events: prev.events.filter((e) => e.id !== data.id),
+          }));
+          showToast(err instanceof Error ? err.message : "Could not save event changes.");
+        }
+      }
     }
     setEventModalOpen(false);
     setSelectedEvent(null);
@@ -194,10 +237,26 @@ export default function CalendarView() {
     runIfUnlocked("editDeleteEvents", () => doDeleteEvent(eventId));
   };
 
-  const doDeleteEvent = (eventId: string) => {
+  const doDeleteEvent = async (eventId: string) => {
+    const existing = serverEvents.find((e) => e.id === eventId);
+    const isRemote = Boolean(existing?.external_source);
+    const conn = connection;
     setLocalOverrides((prev) => ({ ...prev, deleted: new Set(prev.deleted).add(eventId) }));
     setEventModalOpen(false);
     setSelectedEvent(null);
+    if (conn && !isRemote) {
+      try {
+        await serviceDeleteEvent(conn, eventId);
+        await skydark?.refetchEvents(visibleRange.start, visibleRange.end);
+      } catch (err) {
+        setLocalOverrides((prev) => {
+          const deleted = new Set(prev.deleted);
+          deleted.delete(eventId);
+          return { ...prev, deleted };
+        });
+        showToast(err instanceof Error ? err.message : "Could not delete event.");
+      }
+    }
   };
 
   const openCreateEventModal = (date?: Date) => {
@@ -356,7 +415,11 @@ export default function CalendarView() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 xl:flex-row xl:items-stretch xl:gap-6">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-skydark-bg">
+        <div
+          className={`flex min-h-0 min-w-0 flex-1 flex-col bg-skydark-bg ${
+            viewMode === "month" ? "overflow-hidden" : "overflow-y-auto overscroll-contain"
+          }`}
+        >
           {viewMode === "month" && (
             <MonthView
               currentDate={currentDate}

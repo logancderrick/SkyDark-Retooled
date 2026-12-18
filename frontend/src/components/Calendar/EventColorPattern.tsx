@@ -132,3 +132,27 @@ export function getEventColorStyleForDisplay(
 }
 
 export { DEFAULT_EVENT_COLOR, DEFAULT_BORDER_COLOR };
+
+/**
+ * Tinted chip styling for compact calendar chips (Month view):
+ * low-alpha background derived from the event color plus a solid accent bar,
+ * so titles stay readable in both light and dark themes.
+ */
+export function getEventTintStyleForDisplay(
+  event: CalendarEvent,
+  familyMembers: FamilyMember[],
+  remoteCalendarColors?: Record<string, string>
+): React.CSSProperties {
+  const src = event.external_source;
+  if (src) {
+    const hex = colorForRemoteCalendarEntity(src, remoteCalendarColors);
+    return { backgroundColor: `${hex}26` };
+  }
+  const profileIds = normalizeCalendarIds(event.calendar_id);
+  const colors = getEventProfileColors(profileIds, familyMembers);
+  if (colors.length === 1) {
+    return { backgroundColor: `${colors[0]}26` };
+  }
+  const tinted = colors.map((c) => `${c}33`);
+  return { backgroundImage: buildEqualBandsGradient(tinted), backgroundColor: `${colors[0]}26` };
+}

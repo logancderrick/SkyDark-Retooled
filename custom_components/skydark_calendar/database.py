@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 import uuid
-import json
+from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Generator
-
-from .const import DEFAULT_FAMILY_NAME, DEFAULT_REMOTE_CALENDAR_ENTITIES
+from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -186,7 +185,6 @@ class SkydarkDatabase:
         )
         conn.row_factory = sqlite3.Row
         try:
-            conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("PRAGMA busy_timeout=30000")
             yield conn
@@ -200,12 +198,13 @@ class SkydarkDatabase:
     def _column_exists(self, conn: sqlite3.Connection, table: str, column: str) -> bool:
         if table not in _ALLOWED_TABLES:
             return False
-        cur = conn.execute("PRAGMA table_info(%s)" % table)
+        cur = conn.execute(f"PRAGMA table_info({table})")
         return any(row[1] == column for row in cur.fetchall())
 
     def init(self) -> None:
         """Create tables if they don't exist and run migrations for new columns."""
         def _init(conn: sqlite3.Connection) -> None:
+            conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
             # Migrations for existing DBs: add new columns if missing
             if not self._column_exists(conn, "tasks", "points"):
@@ -229,64 +228,30 @@ class SkydarkDatabase:
             if not self._column_exists(conn, "meal_recipes", "instructions"):
                 conn.execute("ALTER TABLE meal_recipes ADD COLUMN instructions TEXT")
             self._seed_default_family_members(conn)
-            self._seed_default_frontend_app_settings(conn)
 
         with self._connection() as conn:
             _init(conn)
 
     def _seed_default_family_members(self, conn: sqlite3.Connection) -> None:
-        """Seed initial members when DB has none.
+        """Seed one neutral profile when the database has no family members.
 
-        The frontend ships with default IDs ("1".."3") for first-run UX.
-        Seeding matching IDs avoids foreign-key failures when events/tasks are
-        created before the user customizes profiles.
+        Tasks, events and lists reference family_members by id; a single generic
+        profile keeps first-run flows working without shipping personal names.
+        Users can rename it or add their own profiles in SkyDark Settings.
         """
         cur = conn.execute("SELECT COUNT(*) FROM family_members")
         count = int(cur.fetchone()[0] or 0)
         if count > 0:
             return
 
-        now = datetime.now(timezone.utc).isoformat()
-        defaults = [
-            ("1", "Logan", "#C8E6F5", "L", 1),
-            ("2", "Kaylee", "#FFD4D4", "K", 2),
-            ("3", "Kittrick", "#C8F5E8", "Ki", 3),
-        ]
-        conn.executemany(
+        now = datetime.now(UTC).isoformat()
+        conn.execute(
             """
             INSERT INTO family_members
             (id, name, color, avatar_url, initial, sort_order, created_at)
             VALUES (?, ?, ?, NULL, ?, ?, ?)
             """,
-            [(id_, name, color, initial, sort_order, now) for id_, name, color, initial, sort_order in defaults],
-        )
-
-    def _seed_default_frontend_app_settings(self, conn: sqlite3.Connection) -> None:
-        """Seed shared app settings when none exist yet (first install).
-
-        Ensures remote HA calendars merge on the backend before the panel saves
-        settings for the first time.
-        """
-        key = "frontend_app_settings_v1"
-        cur = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,))
-        row = cur.fetchone()
-        if row is not None:
-            raw = (row[0] or "").strip()
-            if raw and raw != "{}":
-                try:
-                    data = json.loads(raw)
-                    if isinstance(data, dict) and data:
-                        return
-                except (TypeError, ValueError):
-                    pass
-
-        blob = {
-            "familyName": DEFAULT_FAMILY_NAME,
-            "remoteCalendarEntities": list(DEFAULT_REMOTE_CALENDAR_ENTITIES),
-        }
-        conn.execute(
-            "INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)",
-            (key, json.dumps(blob)),
+            ("1", "Family", "#C8E6F5", "F", 1, now),
         )
 
     # Family members
@@ -305,7 +270,7 @@ class SkydarkDatabase:
         avatar_url: str | None = None,
     ) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         init = (initial or (name[0].upper() if name else "?"))
         with self._connection() as conn:
             cur = conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM family_members")
@@ -347,12 +312,79 @@ class SkydarkDatabase:
         values.append(id_)
         with self._connection() as conn:
             conn.execute(
-                f"UPDATE family_members SET {', '.join(updates)} WHERE id = ?",
+                f"UPDATE family_members SET {', '.join(updates)} WHERE id = ?",  # noqa: S608 - allowlisted columns, parameterized values
                 values,
             )
 
     def delete_family_member(self, id_: str) -> None:
+        """Delete a family member, reassigning or detaching everything that references them.
+
+        SQLite foreign keys are enforced, so a plain DELETE fails whenever the
+        member owns tasks, events, lists or photos. Tasks and points history must
+        stay attached to a real member (NOT NULL columns); everything else is
+        detached or reassigned so no data silently disappears.
+        """
         with self._connection() as conn:
+            cur = conn.execute("SELECT COUNT(*) FROM family_members")
+            total = int(cur.fetchone()[0] or 0)
+            if total <= 1:
+                raise ValueError("Cannot delete the last family member")
+            cur = conn.execute(
+                "SELECT id FROM family_members WHERE id != ? ORDER BY sort_order, name LIMIT 1",
+                (id_,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError("No remaining family member to reassign data to")
+            fallback_id = str(row[0])
+
+            conn.execute(
+                "UPDATE tasks SET assignee_id = ? WHERE assignee_id = ?",
+                (fallback_id, id_),
+            )
+            conn.execute(
+                "UPDATE points_log SET member_id = ? WHERE member_id = ?",
+                (fallback_id, id_),
+            )
+            conn.execute(
+                "UPDATE lists SET owner_id = NULL WHERE owner_id = ?",
+                (id_,),
+            )
+            conn.execute(
+                "UPDATE photos SET uploaded_by = NULL WHERE uploaded_by = ?",
+                (id_,),
+            )
+
+            # Events can belong to several profiles via calendar_ids JSON.
+            cur = conn.execute(
+                "SELECT id, calendar_id, calendar_ids FROM events "
+                "WHERE calendar_id = ? OR (calendar_ids IS NOT NULL AND calendar_ids LIKE ?)",
+                (id_, "%" + id_ + "%"),
+            )
+            for event_row in cur.fetchall():
+                remaining: list[str] = []
+                raw_ids = event_row["calendar_ids"]
+                if raw_ids:
+                    try:
+                        parsed = json.loads(raw_ids)
+                        if isinstance(parsed, list):
+                            remaining = [str(x) for x in parsed if str(x) != id_]
+                        elif isinstance(parsed, str) and parsed != id_:
+                            remaining = [parsed]
+                    except (TypeError, ValueError):
+                        remaining = [x.strip() for x in str(raw_ids).split(",") if x.strip() and x.strip() != id_]
+                calendar_id = event_row["calendar_id"]
+                if calendar_id == id_:
+                    calendar_id = remaining[0] if remaining else None
+                conn.execute(
+                    "UPDATE events SET calendar_id = ?, calendar_ids = ? WHERE id = ?",
+                    (
+                        calendar_id,
+                        json.dumps(remaining) if remaining else None,
+                        event_row["id"],
+                    ),
+                )
+
             conn.execute("DELETE FROM family_members WHERE id = ?", (id_,))
 
     # Events
@@ -363,13 +395,38 @@ class SkydarkDatabase:
     ) -> list[dict]:
         with self._connection() as conn:
             if start and end:
+                # Overlap query: include events that started before the window but
+                # are still running inside it (multi-day and all-day events).
                 cur = conn.execute(
-                    "SELECT * FROM events WHERE start_time >= ? AND start_time <= ? ORDER BY start_time",
-                    (start.isoformat(), end.isoformat()),
+                    "SELECT * FROM events "
+                    "WHERE start_time <= ? "
+                    "AND datetime(COALESCE(NULLIF(end_time, ''), start_time)) >= datetime(?) "
+                    "ORDER BY start_time",
+                    (end.isoformat(), start.isoformat()),
                 )
             else:
                 cur = conn.execute("SELECT * FROM events ORDER BY start_time")
             return [dict(row) for row in cur.fetchall()]
+
+    def _filter_member_ids(
+        self, conn: sqlite3.Connection, provided_ids: list[str], operation: str
+    ) -> list[str]:
+        """Deduplicate profile ids and keep only existing family_members rows."""
+        deduped_ids: list[str] = []
+        for mid in provided_ids:
+            if mid and mid not in deduped_ids:
+                deduped_ids.append(mid)
+        safe_ids: list[str] = []
+        for mid in deduped_ids:
+            cur = conn.execute(
+                "SELECT 1 FROM family_members WHERE id = ? LIMIT 1",
+                (mid,),
+            )
+            if cur.fetchone() is not None:
+                safe_ids.append(mid)
+            else:
+                _LOGGER.warning("%s: unknown calendar_id '%s' ignored", operation, mid)
+        return safe_ids
 
     def add_event(
         self,
@@ -387,24 +444,11 @@ class SkydarkDatabase:
         external_source: str | None = None,
     ) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connection() as conn:
             # Support multi-assignment while keeping legacy calendar_id for FK/index.
             provided_ids = calendar_ids or ([calendar_id] if calendar_id else [])
-            deduped_ids: list[str] = []
-            for mid in provided_ids:
-                if mid and mid not in deduped_ids:
-                    deduped_ids.append(mid)
-            safe_calendar_ids: list[str] = []
-            for mid in deduped_ids:
-                cur = conn.execute(
-                    "SELECT 1 FROM family_members WHERE id = ? LIMIT 1",
-                    (mid,),
-                )
-                if cur.fetchone() is not None:
-                    safe_calendar_ids.append(mid)
-                else:
-                    _LOGGER.warning("add_event: unknown calendar_id '%s' ignored", mid)
+            safe_calendar_ids = self._filter_member_ids(conn, provided_ids, "add_event")
             safe_calendar_id = safe_calendar_ids[0] if safe_calendar_ids else None
             conn.execute(
                 """INSERT INTO events (id, title, description, start_time, end_time, all_day, location, calendar_id, calendar_ids, external_id, external_source, recurrence_rule, color, created_at, updated_at)
@@ -433,25 +477,46 @@ class SkydarkDatabase:
         allowed = {"title", "description", "start_time", "end_time", "all_day", "location", "calendar_id", "calendar_ids", "color", "recurrence_rule"}
         updates = []
         values = []
-        for k, v in kwargs.items():
-            if k not in allowed:
-                continue
-            if k in ("start_time", "end_time") and hasattr(v, "isoformat"):
-                v = v.isoformat()
-            if k == "all_day":
-                v = 1 if v else 0
-            if k == "calendar_ids" and isinstance(v, list):
-                v = json.dumps(v)
-            updates.append(f"{k} = ?")
-            values.append(v)
-        if not updates:
-            return
-        values.append(datetime.now(timezone.utc).isoformat())
-        values.append(id_)
-        updates.append("updated_at = ?")
         with self._connection() as conn:
+            # Validate profile ids the same way add_event does (FK safety).
+            if "calendar_ids" in kwargs:
+                raw_ids = kwargs.get("calendar_ids")
+                if isinstance(raw_ids, str):
+                    provided_ids = [x.strip() for x in raw_ids.split(",") if x.strip()]
+                elif isinstance(raw_ids, list):
+                    provided_ids = [str(x) for x in raw_ids if str(x).strip()]
+                else:
+                    provided_ids = []
+                safe_ids = self._filter_member_ids(conn, provided_ids, "update_event")
+                kwargs["calendar_ids"] = safe_ids if safe_ids else None
+                kwargs["calendar_id"] = safe_ids[0] if safe_ids else None
+            elif "calendar_id" in kwargs:
+                raw_cid = kwargs.get("calendar_id")
+                safe_ids = self._filter_member_ids(
+                    conn, [str(raw_cid)] if raw_cid else [], "update_event"
+                )
+                kwargs["calendar_id"] = safe_ids[0] if safe_ids else None
+
+            for k, v in kwargs.items():
+                if k not in allowed:
+                    continue
+                if k in ("start_time", "end_time") and hasattr(v, "isoformat"):
+                    v = v.isoformat()
+                if k == "end_time" and v == "":
+                    v = None
+                if k == "all_day":
+                    v = 1 if v else 0
+                if k == "calendar_ids":
+                    v = json.dumps(v) if isinstance(v, list) else v
+                updates.append(f"{k} = ?")
+                values.append(v)
+            if not updates:
+                return
+            values.append(datetime.now(UTC).isoformat())
+            values.append(id_)
+            updates.append("updated_at = ?")
             conn.execute(
-                f"UPDATE events SET {', '.join(updates)} WHERE id = ?",
+                f"UPDATE events SET {', '.join(updates)} WHERE id = ?",  # noqa: S608 - allowlisted columns, parameterized values
                 values,
             )
 
@@ -496,7 +561,7 @@ class SkydarkDatabase:
         due_date: str | None = None,
     ) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connection() as conn:
             conn.execute(
                 "INSERT INTO tasks (id, title, assignee_id, category, frequency, icon, points, due_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -543,7 +608,7 @@ class SkydarkDatabase:
         values.append(task_id)
         with self._connection() as conn:
             conn.execute(
-                f"UPDATE tasks SET {', '.join(updates)} WHERE id = ?",
+                f"UPDATE tasks SET {', '.join(updates)} WHERE id = ?",  # noqa: S608 - allowlisted columns, parameterized values
                 values,
             )
 
@@ -554,7 +619,7 @@ class SkydarkDatabase:
             return dict(row) if row else None
 
     def complete_task(self, task_id: str, completed_date: datetime | None = None) -> None:
-        d = (completed_date or datetime.now(timezone.utc)).date().isoformat()
+        d = (completed_date or datetime.now(UTC)).date().isoformat()
         with self._connection() as conn:
             conn.execute(
                 "UPDATE tasks SET completed_date = ? WHERE id = ?",
@@ -567,32 +632,49 @@ class SkydarkDatabase:
         completed_date: datetime | None = None,
         points: int = 0,
     ) -> None:
-        """Mark task complete and award points to assignee in one transaction."""
-        d = (completed_date or datetime.now(timezone.utc)).date().isoformat()
+        """Mark task complete and award points to assignee in one transaction.
+
+        Awarding is idempotent per completion day: completing an already-completed
+        task on the same day does not insert duplicate points rows (which would
+        let repeated checkbox taps farm points).
+        """
+        d = (completed_date or datetime.now(UTC)).date().isoformat()
         with self._connection() as conn:
-            cur = conn.execute("SELECT assignee_id FROM tasks WHERE id = ?", (task_id,))
+            cur = conn.execute(
+                "SELECT assignee_id, completed_date FROM tasks WHERE id = ?", (task_id,)
+            )
             row = cur.fetchone()
             if not row:
                 return
             assignee_id = row[0]
+            previous_completed = str(row[1])[:10] if row[1] else None
             conn.execute(
                 "UPDATE tasks SET completed_date = ? WHERE id = ?",
                 (d, task_id),
             )
-            if points > 0 and assignee_id:
+            if points > 0 and assignee_id and previous_completed != d:
                 id_ = str(uuid.uuid4())
-                now = datetime.now(timezone.utc).isoformat()
+                now = datetime.now(UTC).isoformat()
                 conn.execute(
                     "INSERT INTO points_log (id, member_id, points, reason, task_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                     (id_, assignee_id, points, "Task completed", task_id, now),
                 )
 
     def uncomplete_task(self, task_id: str) -> None:
+        """Clear completion and reverse the points awarded by the latest completion."""
         with self._connection() as conn:
             conn.execute(
                 "UPDATE tasks SET completed_date = NULL WHERE id = ?",
                 (task_id,),
             )
+            cur = conn.execute(
+                "SELECT id FROM points_log WHERE task_id = ? AND reason = 'Task completed' "
+                "ORDER BY created_at DESC LIMIT 1",
+                (task_id,),
+            )
+            row = cur.fetchone()
+            if row is not None:
+                conn.execute("DELETE FROM points_log WHERE id = ?", (row[0],))
 
     def delete_task(self, task_id: str) -> None:
         with self._connection() as conn:
@@ -612,7 +694,7 @@ class SkydarkDatabase:
         list_type: str = "general",
     ) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connection() as conn:
             cur = conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM lists")
             sort_order = cur.fetchone()[0]
@@ -652,7 +734,7 @@ class SkydarkDatabase:
 
     def add_list_item(self, list_id: str, content: str) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connection() as conn:
             cur = conn.execute(
                 "SELECT COALESCE(MAX(sort_order), 0) + 1 FROM list_items WHERE list_id = ?",
@@ -670,6 +752,14 @@ class SkydarkDatabase:
             conn.execute(
                 "UPDATE list_items SET completed = 1 - completed WHERE id = ?",
                 (item_id,),
+            )
+
+    def set_list_item_completed(self, item_id: str, completed: bool) -> None:
+        """Set an explicit checked state (idempotent; safe for retries)."""
+        with self._connection() as conn:
+            conn.execute(
+                "UPDATE list_items SET completed = ? WHERE id = ?",
+                (1 if completed else 0, item_id),
             )
 
     def delete_list_item(self, item_id: str) -> None:
@@ -700,7 +790,7 @@ class SkydarkDatabase:
         meal_recipe_id: str | None = None,
     ) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connection() as conn:
             conn.execute(
                 "INSERT INTO meals (id, name, recipe_url, ingredients, image_url, instructions, meal_date, meal_type, created_at, meal_recipe_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -750,7 +840,7 @@ class SkydarkDatabase:
         values.append(meal_id)
         with self._connection() as conn:
             conn.execute(
-                f"UPDATE meals SET {', '.join(updates)} WHERE id = ?",
+                f"UPDATE meals SET {', '.join(updates)} WHERE id = ?",  # noqa: S608 - allowlisted columns, parameterized values
                 values,
             )
 
@@ -772,7 +862,7 @@ class SkydarkDatabase:
         instructions: str | None = None,
     ) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connection() as conn:
             conn.execute(
                 "INSERT INTO meal_recipes (id, name, image_url, instructions, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -838,7 +928,7 @@ class SkydarkDatabase:
         uploaded_by: str | None = None,
     ) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connection() as conn:
             conn.execute(
                 "INSERT INTO photos (id, file_path, caption, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -872,7 +962,7 @@ class SkydarkDatabase:
 
     def add_points(self, member_id: str, points: int, reason: str, task_id: str | None = None) -> str:
         id_ = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connection() as conn:
             conn.execute(
                 "INSERT INTO points_log (id, member_id, points, reason, task_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -927,7 +1017,7 @@ class SkydarkDatabase:
                 return False
 
             id_ = str(uuid.uuid4())
-            now = datetime.now(timezone.utc).isoformat()
+            now = datetime.now(UTC).isoformat()
             conn.execute(
                 "INSERT INTO points_log (id, member_id, points, reason, task_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (id_, member_id, -cost, "Redeemed: " + reward_name, None, now),

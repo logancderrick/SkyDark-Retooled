@@ -44,6 +44,82 @@ add_event:
       selector:
         text:
 
+update_event:
+  name: Update event
+  description: Update an existing Skydark calendar event.
+  fields:
+    event_id:
+      name: Event ID
+      description: ID of the event to update
+      required: true
+      selector:
+        text:
+    title:
+      name: Title
+      selector:
+        text:
+    start_time:
+      name: Start time
+      selector:
+        datetime:
+    end_time:
+      name: End time
+      selector:
+        datetime:
+    all_day:
+      name: All day
+      selector:
+        boolean:
+    description:
+      name: Description
+      selector:
+        text:
+    location:
+      name: Location
+      selector:
+        text:
+    calendar_ids:
+      name: Calendar / family member IDs
+      selector:
+        object:
+
+delete_event:
+  name: Delete event
+  description: Delete a Skydark calendar event.
+  fields:
+    event_id:
+      name: Event ID
+      description: ID of the event to delete
+      required: true
+      selector:
+        text:
+
+uncomplete_task:
+  name: Uncomplete task
+  description: Clear a task's completed state.
+  fields:
+    task_id:
+      name: Task ID
+      required: true
+      selector:
+        text:
+
+set_list_item_completed:
+  name: Set list item completed
+  description: Set the checked state of a list item.
+  fields:
+    item_id:
+      name: Item ID
+      required: true
+      selector:
+        text:
+    completed:
+      name: Completed
+      required: true
+      selector:
+        boolean:
+
+
 add_task:
   name: Add task
   description: Add a new chore/task.

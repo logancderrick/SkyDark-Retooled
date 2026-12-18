@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
@@ -20,9 +19,12 @@ from .photo_media import copy_file_to_media, ensure_calendar_media_dir
 _LOGGER = logging.getLogger(__name__)
 
 SERVICE_ADD_EVENT = "add_event"
+SERVICE_UPDATE_EVENT = "update_event"
+SERVICE_DELETE_EVENT = "delete_event"
 SERVICE_ADD_TASK = "add_task"
 SERVICE_UPDATE_TASK = "update_task"
 SERVICE_COMPLETE_TASK = "complete_task"
+SERVICE_UNCOMPLETE_TASK = "uncomplete_task"
 SERVICE_ADD_POINTS = "add_points"
 SERVICE_ADD_REWARD = "add_reward"
 SERVICE_DELETE_REWARD = "delete_reward"
@@ -30,6 +32,7 @@ SERVICE_REDEEM_REWARD = "redeem_reward"
 SERVICE_ADD_LIST_ITEM = "add_list_item"
 SERVICE_DELETE_LIST = "delete_list"
 SERVICE_DELETE_LIST_ITEM = "delete_list_item"
+SERVICE_SET_LIST_ITEM_COMPLETED = "set_list_item_completed"
 SERVICE_CREATE_LIST = "create_list"
 SERVICE_ADD_MEAL_RECIPE = "add_meal_recipe"
 SERVICE_ADD_MEAL = "add_meal"
@@ -49,6 +52,27 @@ ADD_EVENT_SCHEMA = vol.Schema(
         vol.Optional("calendar_ids"): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional("description"): cv.string,
         vol.Optional("location"): cv.string,
+    },
+    extra=vol.PREVENT_EXTRA,
+)
+
+UPDATE_EVENT_SCHEMA = vol.Schema(
+    {
+        vol.Required("event_id"): cv.string,
+        vol.Optional("title"): cv.string,
+        vol.Optional("start_time"): vol.Any(cv.datetime, cv.string),
+        vol.Optional("end_time"): vol.Any(None, cv.datetime, cv.string),
+        vol.Optional("all_day"): cv.boolean,
+        vol.Optional("description"): cv.string,
+        vol.Optional("location"): cv.string,
+        vol.Optional("calendar_ids"): vol.All(cv.ensure_list, [cv.string]),
+    },
+    extra=vol.PREVENT_EXTRA,
+)
+
+DELETE_EVENT_SCHEMA = vol.Schema(
+    {
+        vol.Required("event_id"): cv.string,
     },
     extra=vol.PREVENT_EXTRA,
 )
@@ -85,6 +109,13 @@ COMPLETE_TASK_SCHEMA = vol.Schema(
         vol.Required("task_id"): cv.string,
         vol.Optional("completed_date"): cv.string,
         vol.Optional("points", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
+    },
+    extra=vol.PREVENT_EXTRA,
+)
+
+UNCOMPLETE_TASK_SCHEMA = vol.Schema(
+    {
+        vol.Required("task_id"): cv.string,
     },
     extra=vol.PREVENT_EXTRA,
 )
@@ -226,6 +257,14 @@ DELETE_LIST_ITEM_SCHEMA = vol.Schema(
     extra=vol.PREVENT_EXTRA,
 )
 
+SET_LIST_ITEM_COMPLETED_SCHEMA = vol.Schema(
+    {
+        vol.Required("item_id"): cv.string,
+        vol.Required("completed"): cv.boolean,
+    },
+    extra=vol.PREVENT_EXTRA,
+)
+
 SEND_NOTIFICATION_SCHEMA = vol.Schema(
     {
         vol.Required("message"): cv.string,
@@ -285,6 +324,57 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         except Exception as e:
             _LOGGER.exception("add_event failed: %s", e)
             raise HomeAssistantError(f"Failed to add event: {e}") from e
+
+    async def update_event(call: ServiceCall) -> None:
+        """Update an existing SkyDark event."""
+        if DOMAIN not in hass.data:
+            raise HomeAssistantError("Skydark integration is not loaded")
+        db = hass.data[DOMAIN].get("db")
+        if not db:
+            raise HomeAssistantError("Skydark database is not ready")
+        event_id = call.data["event_id"]
+        kwargs: dict[str, Any] = {}
+        for key in ("title", "all_day", "description", "location"):
+            if key in call.data:
+                kwargs[key] = call.data[key]
+        if "start_time" in call.data:
+            parsed_start = _parse_datetime(call.data["start_time"])
+            if parsed_start is None:
+                raise HomeAssistantError("Invalid start_time")
+            kwargs["start_time"] = parsed_start
+        if "end_time" in call.data:
+            raw_end = call.data["end_time"]
+            if raw_end is None or (isinstance(raw_end, str) and not raw_end.strip()):
+                kwargs["end_time"] = None
+            else:
+                parsed_end = _parse_datetime(raw_end)
+                if parsed_end is None:
+                    raise HomeAssistantError("Invalid end_time")
+                kwargs["end_time"] = parsed_end
+        if "calendar_ids" in call.data:
+            ids = [str(x) for x in (call.data.get("calendar_ids") or []) if str(x).strip()]
+            kwargs["calendar_ids"] = ids
+            kwargs["calendar_id"] = ids[0] if ids else None
+        try:
+            await hass.async_add_executor_job(
+                partial(db.update_event, event_id, **kwargs)
+            )
+        except Exception as e:
+            _LOGGER.exception("update_event failed: %s", e)
+            raise HomeAssistantError(f"Failed to update event: {e}") from e
+
+    async def delete_event(call: ServiceCall) -> None:
+        """Delete a SkyDark event."""
+        if DOMAIN not in hass.data:
+            raise HomeAssistantError("Skydark integration is not loaded")
+        db = hass.data[DOMAIN].get("db")
+        if not db:
+            raise HomeAssistantError("Skydark database is not ready")
+        try:
+            await hass.async_add_executor_job(db.delete_event, call.data["event_id"])
+        except Exception as e:
+            _LOGGER.exception("delete_event failed: %s", e)
+            raise HomeAssistantError(f"Failed to delete event: {e}") from e
 
     async def add_task(call: ServiceCall) -> None:
         """Add a new task."""
@@ -370,6 +460,19 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             )
         except Exception as e:
             _LOGGER.exception("complete_task failed: %s", e)
+
+    async def uncomplete_task(call: ServiceCall) -> None:
+        """Mark a task incomplete (clears completed_date)."""
+        if DOMAIN not in hass.data:
+            raise HomeAssistantError("Skydark integration is not loaded")
+        db = hass.data[DOMAIN].get("db")
+        if not db:
+            raise HomeAssistantError("Skydark database is not ready")
+        try:
+            await hass.async_add_executor_job(db.uncomplete_task, call.data["task_id"])
+        except Exception as e:
+            _LOGGER.exception("uncomplete_task failed: %s", e)
+            raise HomeAssistantError(f"Failed to uncomplete task: {e}") from e
 
     async def add_points(call: ServiceCall) -> None:
         """Award points to a family member."""
@@ -646,6 +749,23 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         except Exception as e:
             _LOGGER.exception("delete_list_item failed: %s", e)
 
+    async def set_list_item_completed(call: ServiceCall) -> None:
+        """Persist an explicit checked state for a list item."""
+        if DOMAIN not in hass.data:
+            raise HomeAssistantError("Skydark integration is not loaded")
+        db = hass.data[DOMAIN].get("db")
+        if not db:
+            raise HomeAssistantError("Skydark database is not ready")
+        try:
+            await hass.async_add_executor_job(
+                db.set_list_item_completed,
+                call.data["item_id"],
+                bool(call.data["completed"]),
+            )
+        except Exception as e:
+            _LOGGER.exception("set_list_item_completed failed: %s", e)
+            raise HomeAssistantError(f"Failed to update list item: {e}") from e
+
     async def send_notification(call: ServiceCall) -> None:
         """Send notification to display."""
         title = call.data.get("title", "Skydark")
@@ -664,6 +784,12 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         DOMAIN, SERVICE_ADD_EVENT, add_event, schema=ADD_EVENT_SCHEMA
     )
     hass.services.async_register(
+        DOMAIN, SERVICE_UPDATE_EVENT, update_event, schema=UPDATE_EVENT_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_DELETE_EVENT, delete_event, schema=DELETE_EVENT_SCHEMA
+    )
+    hass.services.async_register(
         DOMAIN, SERVICE_ADD_TASK, add_task, schema=ADD_TASK_SCHEMA
     )
     hass.services.async_register(
@@ -671,6 +797,9 @@ async def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_COMPLETE_TASK, complete_task, schema=COMPLETE_TASK_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_UNCOMPLETE_TASK, uncomplete_task, schema=UNCOMPLETE_TASK_SCHEMA
     )
     hass.services.async_register(
         DOMAIN, SERVICE_ADD_REWARD, add_reward, schema=ADD_REWARD_SCHEMA
@@ -692,6 +821,9 @@ async def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_DELETE_LIST_ITEM, delete_list_item, schema=DELETE_LIST_ITEM_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_SET_LIST_ITEM_COMPLETED, set_list_item_completed, schema=SET_LIST_ITEM_COMPLETED_SCHEMA
     )
     hass.services.async_register(
         DOMAIN, SERVICE_CREATE_LIST, create_list, schema=CREATE_LIST_SCHEMA

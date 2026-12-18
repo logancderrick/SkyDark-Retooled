@@ -24,6 +24,7 @@ import {
 } from "../lib/skyDarkApi";
 import { isSkydarkDemo } from "../lib/demoMode";
 import { readStoredThemePreference, writeStoredThemePreference } from "../lib/themePreferenceStorage";
+import { useToast } from "./ToastContext";
 
 const STORAGE_KEY_SETTINGS = "skydark_app_settings";
 const STORAGE_KEY_MEMBERS = "skydark_family_members";
@@ -34,9 +35,6 @@ const DEFAULT_MEMBERS: FamilyMember[] = [
   { id: "2", name: "Kaylee", color: "#FFD4D4", initial: "K" },
   { id: "3", name: "Kittrick", color: "#C8F5E8", initial: "Ki" },
 ];
-
-// Remote calendar defaults now come from the HA integration config, not hard-coded here
-const DEFAULT_REMOTE_CALENDAR_ENTITIES: string[] = [];
 
 export interface LockedFeatures {
   addEvents: boolean;
@@ -142,7 +140,7 @@ interface AppContextValue extends AppState {
   setFamilyMembers: (members: FamilyMember[] | ((prev: FamilyMember[]) => FamilyMember[])) => void;
   addFamilyMember: (member: Omit<FamilyMember, "id">) => FamilyMember;
   updateFamilyMember: (id: string, updates: Partial<FamilyMember>) => void;
-  removeFamilyMember: (id: string) => void;
+  removeFamilyMember: (id: string) => Promise<void>;
   setSettings: (settings: Partial<AppSettings>) => void;
   setAuthenticated: (value: boolean) => void;
   verifyPin: (pin: string) => boolean;
@@ -265,7 +263,10 @@ function normalizeSettings(candidate: Partial<AppSettings> | null | undefined): 
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const skydark = useSkydarkDataContext();
-  const [familyMembers, setFamilyMembersState] = useState<FamilyMember[]>(DEFAULT_MEMBERS);
+  const { showToast } = useToast();
+  const [familyMembers, setFamilyMembersState] = useState<FamilyMember[]>(() =>
+    isSkydarkDemo ? DEFAULT_MEMBERS : [],
+  );
   const [settings, setSettingsState] = useState<AppSettings>(() =>
     normalizeSettings({
       ...DEFAULT_SETTINGS,
@@ -275,6 +276,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setAuthenticatedState] = useState(false);
   const [isLocked, setIsLockedState] = useState(false);
   const didMigrateLegacyLocalRef = useRef(false);
+  const lastSavedSettingsRef = useRef<string>("");
 
   // Seed shared state from HA-backed WebSocket data (or demo sample data when VITE_SKYDARK_DEMO is set).
   // useLayoutEffect so the first painted shell after AppBootstrapGate opens already reflects HA settings/members.
@@ -301,13 +303,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       const fromServer = skydark.data.appSettings as Partial<AppSettings>;
       const storedTheme = readStoredThemePreference();
-      setSettingsState(
-        normalizeSettings({
-          ...configDefaults,
-          ...fromServer,
-          themePreference: storedTheme ?? fromServer.themePreference ?? DEFAULT_SETTINGS.themePreference,
-        })
-      );
+      const seeded = normalizeSettings({
+        ...configDefaults,
+        ...fromServer,
+        themePreference: storedTheme ?? fromServer.themePreference ?? DEFAULT_SETTINGS.themePreference,
+      });
+      lastSavedSettingsRef.current = JSON.stringify(seeded);
+      setSettingsState(seeded);
     }
   }, [skydark?.data?.connection, skydark?.data?.familyMembers, skydark?.data?.appSettings, skydark?.data?.config]);
 
@@ -349,7 +351,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
             },
           });
           setSettingsState(merged);
-          void saveAppSettings(conn, merged as unknown as Record<string, unknown>);
+          // SAFETY: AppSettings is a flat JSON-serializable settings object; saveAppSettings accepts Record<string, unknown>.
+          const mergedPayload = merged as unknown as Record<string, unknown>;
+          void saveAppSettings(conn, mergedPayload);
         }
         if (rawMembers) {
           const parsedMembers = JSON.parse(rawMembers) as unknown;
@@ -425,26 +429,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
       name: updates.name,
       color: updates.color,
       initial: updates.initial,
+    }).catch(() => {
+      showToast("Could not save profile changes.");
     });
-  }, [skydark?.data?.connection]);
+  }, [skydark?.data?.connection, showToast]);
 
-  const removeFamilyMember = useCallback((id: string) => {
-    setFamilyMembersState((prev) => prev.filter((m) => m.id !== id));
-    const conn = skydark?.data?.connection;
-    if (!conn) return;
-    void deleteFamilyMemberWS(conn, id);
-  }, [skydark?.data?.connection]);
-
-  const setSettings = useCallback((updates: Partial<AppSettings>) => {
-    setSettingsState((prev) => {
-      const next = normalizeSettings({ ...prev, ...updates });
+  const removeFamilyMember = useCallback(
+    async (id: string) => {
       const conn = skydark?.data?.connection;
       if (conn) {
-        void saveAppSettings(conn, next as unknown as Record<string, unknown>);
+        // Wait for the backend so FK/reassignment failures surface to the caller.
+        await deleteFamilyMemberWS(conn, id);
       }
-      return next;
-    });
-  }, [skydark?.data?.connection]);
+      setFamilyMembersState((prev) => prev.filter((m) => m.id !== id));
+    },
+    [skydark?.data?.connection],
+  );
+
+  const setSettings = useCallback((updates: Partial<AppSettings>) => {
+    setSettingsState((prev) => normalizeSettings({ ...prev, ...updates }));
+  }, []);
+
+  // Persist settings with a debounce so typing in inputs does not fire one
+  // WebSocket save per keystroke. Skips writes when nothing changed.
+  useEffect(() => {
+    const conn = skydark?.data?.connection;
+    if (!conn) return;
+    const serialized = JSON.stringify(settings);
+    if (serialized === lastSavedSettingsRef.current) return;
+    const timer = window.setTimeout(() => {
+      lastSavedSettingsRef.current = serialized;
+      // SAFETY: AppSettings is a flat, JSON-serializable settings object; the backend stores it as an opaque dict.
+      const payload = settings as unknown as Record<string, unknown>;
+      void saveAppSettings(conn, payload).catch(() => {
+        // Allow the next edit to retry the save.
+        lastSavedSettingsRef.current = "";
+        showToast("Could not save settings to Home Assistant.");
+      });
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [settings, skydark?.data?.connection, showToast]);
 
   const setAuthenticated = useCallback((value: boolean) => {
     setAuthenticatedState(value);

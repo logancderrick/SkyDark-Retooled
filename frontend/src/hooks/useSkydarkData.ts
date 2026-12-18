@@ -24,16 +24,15 @@ import {
   type SkydarkTask,
   type SkydarkReward,
 } from "../lib/skyDarkApi";
+import { formatLocalDate } from "../lib/calendarRange";
 import type { CalendarEvent } from "../types/calendar";
 import type { FamilyMember } from "../types/calendar";
 
 const DEFAULT_EVENT_RANGE_DAYS = 60;
+const DEFAULT_EVENT_PAST_DAYS = 35;
 
-function formatLocalDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+function defaultRangeStart(): string {
+  return formatLocalDate(new Date(Date.now() - DEFAULT_EVENT_PAST_DAYS * 24 * 60 * 60 * 1000));
 }
 
 export interface SkydarkDataState {
@@ -84,7 +83,7 @@ export function useSkydarkData(
 
   const load = useCallback(
     async (conn: Connection, startDate?: string, endDate?: string) => {
-      const start = startDate ?? formatLocalDate(new Date());
+      const start = startDate ?? defaultRangeStart();
       const end =
         endDate ??
         formatLocalDate(new Date(Date.now() + eventRangeDays * 24 * 60 * 60 * 1000));
@@ -172,7 +171,7 @@ export function useSkydarkData(
       const conn = data.connection;
       if (!conn) return;
       try {
-        const start = startDate ?? formatLocalDate(new Date());
+        const start = startDate ?? defaultRangeStart();
         const end =
           endDate ??
           formatLocalDate(new Date(Date.now() + eventRangeDays * 24 * 60 * 60 * 1000));

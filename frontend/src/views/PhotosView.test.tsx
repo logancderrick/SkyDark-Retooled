@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { routerFutureFlags } from "../lib/routerFutureFlags";
 import type { Connection } from "home-assistant-js-websocket";
 import { AppProvider } from "../contexts/AppContext";
+import { WeatherProvider } from "../hooks/useWeeklyWeather";
 import { SkydarkDataContext } from "../contexts/SkydarkDataContext";
 import type { SkydarkDataState } from "../hooks/useSkydarkData";
 import { buildDemoSkydarkState } from "../dev/demoSkydarkData";
@@ -63,9 +64,11 @@ function renderPhotosWithConn() {
     <MemoryRouter future={routerFutureFlags} initialEntries={["/photos"]}>
       <SkydarkDataContext.Provider value={skydarkValue}>
         <AppProvider>
-          <Routes>
-            <Route path="/photos" element={<PhotosView />} />
-          </Routes>
+          <WeatherProvider>
+            <Routes>
+              <Route path="/photos" element={<PhotosView />} />
+            </Routes>
+          </WeatherProvider>
         </AppProvider>
       </SkydarkDataContext.Provider>
     </MemoryRouter>

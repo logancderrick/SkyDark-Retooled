@@ -8,12 +8,14 @@ from functools import partial
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
-from .ha_remote_calendar import merge_remote_calendar_events, parse_skydark_ws_event_range
+from .ha_remote_calendar import (
+    merge_remote_calendar_events,
+    parse_skydark_ws_event_range,
+)
 from .photo_media import (
     delete_managed_media_file,
     ensure_calendar_media_dir,
@@ -696,6 +698,62 @@ async def websocket_set_app_settings(
         connection.send_error(msg["id"], "failed", "An error occurred saving app settings.")
 
 
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "skydark_calendar/save_weather_background",
+        vol.Required("data_url"): str,
+        vol.Optional("previous_url"): str,
+    }
+)
+@websocket_api.async_response
+async def websocket_save_weather_background(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Store an uploaded weather background image in HA media storage.
+
+    Returns a media-source URL instead of keeping a multi-MB base64 data URL in
+    the shared settings blob (which is fetched on every panel load).
+    """
+    try:
+        data_url = msg["data_url"]
+        if not isinstance(data_url, str) or not data_url.startswith("data:image/"):
+            connection.send_error(
+                msg["id"],
+                "invalid_format",
+                "Only image data URLs are accepted for the weather background.",
+            )
+            return
+        if len(data_url) > 11_000_000:
+            connection.send_error(
+                msg["id"], "too_large", "Weather background image must be smaller than 8 MB."
+            )
+            return
+        media_url = await hass.async_add_executor_job(
+            save_data_url_to_media,
+            hass,
+            data_url,
+            "weather-background",
+        )
+        new_url = to_media_source_url(media_url)
+        previous_url = msg.get("previous_url")
+        if isinstance(previous_url, str) and previous_url and previous_url != new_url:
+            try:
+                await hass.async_add_executor_job(
+                    delete_managed_media_file, hass, previous_url
+                )
+            except Exception as err:  # orphan cleanup must not fail the upload
+                _LOGGER.warning("Could not remove old weather background: %s", err)
+        connection.send_result(msg["id"], {"url": new_url})
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+    except Exception as e:
+        _LOGGER.exception("websocket save_weather_background failed: %s", e)
+        connection.send_error(msg["id"], "failed", "An error occurred saving the background image.")
+
+
 async def async_register_websocket_handlers(hass: HomeAssistant) -> None:
     """Register WebSocket API handlers (skip if already registered on reload)."""
     if hass.data.get(DOMAIN, {}).get("ws_registered"):
@@ -720,4 +778,5 @@ async def async_register_websocket_handlers(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_delete_reward)
     websocket_api.async_register_command(hass, websocket_get_meal_recipes)
     websocket_api.async_register_command(hass, websocket_add_meal_recipe)
+    websocket_api.async_register_command(hass, websocket_save_weather_background)
     hass.data.setdefault(DOMAIN, {})["ws_registered"] = True

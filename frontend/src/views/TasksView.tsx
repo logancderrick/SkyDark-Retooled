@@ -7,7 +7,9 @@ import PinPrompt from "../components/Common/PinPrompt";
 import { useAppContext } from "../contexts/AppContext";
 import { useSkydarkDataContext } from "../contexts/SkydarkDataContext";
 import { usePinGate } from "../hooks/usePinGate";
-import { serviceCompleteTask, serviceAddTask, serviceUpdateTask, serviceDeleteTask } from "../lib/skyDarkApi";
+import { serviceCompleteTask, serviceUncompleteTask, serviceAddTask, serviceUpdateTask, serviceDeleteTask } from "../lib/skyDarkApi";
+import { isSkydarkDemo } from "../lib/demoMode";
+import { useToast } from "../contexts/ToastContext";
 import type { Task } from "../types/tasks";
 import { isDueToday, isLateInLastWeek, formatWeekdays, formatCustomSchedule } from "../types/tasks";
 
@@ -40,8 +42,9 @@ export default function TasksView() {
   const skydark = useSkydarkDataContext();
   const { familyMembers } = useAppContext();
   const { runIfUnlocked, pinPromptProps } = usePinGate();
+  const { showToast } = useToast();
   const [hideCompleted, setHideCompleted] = useState(false);
-  const [localTasks, setLocalTasks] = useState<Task[]>(MOCK_TASKS);
+  const [localTasks, setLocalTasks] = useState<Task[]>(() => (isSkydarkDemo ? MOCK_TASKS : []));
   const [activeTab, setActiveTab] = useState<ChoresTabId>("byPerson");
   const [viewFilter, setViewFilter] = useState<ViewFilterId>("all");
   const [showWeeklyChores, setShowWeeklyChores] = useState(false);
@@ -88,14 +91,19 @@ export default function TasksView() {
       const isCompleting = !task?.completed_date;
       if (conn && task) {
         try {
-          await serviceCompleteTask(conn, {
-            task_id: taskId,
-            completed_date: isCompleting ? today : undefined,
-            points: isCompleting ? (task.points ?? 0) : 0,
-          });
+          if (isCompleting) {
+            await serviceCompleteTask(conn, {
+              task_id: taskId,
+              completed_date: today,
+              points: task.points ?? 0,
+            });
+          } else {
+            await serviceUncompleteTask(conn, taskId);
+          }
           await skydark?.refetch();
         } catch (err) {
-          console.error("[SkyDark] Failed to complete task:", err);
+          console.error("[SkyDark] Failed to update task:", err);
+          showToast(err instanceof Error ? err.message : "Could not update chore.");
         }
       } else {
         setLocalTasks((prev) =>

@@ -5,6 +5,7 @@ import { addPhotoWS, deletePhotoWS, fetchPhotos, resolveMediaUrl, type SkydarkPh
 import { loadHaImageAsBlobUrl } from "../lib/loadHaImageBlob";
 import { haMediaImgSrc } from "../lib/haMediaImgUrl";
 import { getWeatherIcon, useWeatherData } from "../hooks/useWeeklyWeather";
+import { fileToCompressedDataUrl } from "../lib/imageUpload";
 import CalendarCameraPreview from "../components/Calendar/CalendarCameraPreview";
 
 type PhotoItem = {
@@ -151,27 +152,16 @@ export default function PhotosView() {
     setError(null);
     try {
       await Promise.all(
-        files.map(
-          (file) =>
-            new Promise<void>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = async () => {
-                try {
-                  const dataUrl = String(reader.result ?? "");
-                  if (!dataUrl.startsWith("data:image/")) {
-                    reject(new Error(`Unsupported image data in ${file.name}`));
-                    return;
-                  }
-                  await addPhotoWS(conn, { url: dataUrl, caption: "", filename: file.name });
-                  resolve();
-                } catch (err) {
-                  reject(err);
-                }
-              };
-              reader.onerror = () => reject(new Error(`Failed reading ${file.name}`));
-              reader.readAsDataURL(file);
-            })
-        )
+        files.map(async (file) => {
+          const dataUrl = await fileToCompressedDataUrl(file, {
+            maxDimension: 2400,
+            quality: 0.85,
+          });
+          if (!dataUrl.startsWith("data:image/")) {
+            throw new Error(`Unsupported image data in ${file.name}`);
+          }
+          await addPhotoWS(conn, { url: dataUrl, caption: "", filename: file.name });
+        })
       );
       await loadPhotos();
     } catch (err) {

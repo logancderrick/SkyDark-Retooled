@@ -14,17 +14,16 @@ A full-screen family command center for Home Assistant — calendar, tasks, list
 
 | Area | What it does |
 |------|--------------|
-| **Calendar** | Month / week / day views, HA calendar entity merging with per-source colors, independent scrolling grid |
-| **Weather card** | Custom background image, animated ambient effects (rain, clouds, sun), current temp, hi/lo, humidity, sunrise/sunset, 9-day scrollable forecast |
+| **Calendar** | 4-week / week / day views with touch-friendly day cells that scroll internally, a day detail panel for busy days, HA calendar entity merging with per-source colors, persisted create/edit/delete |
+| **Weather card** | Uses your Home Assistant `weather.*` entity (forecast + current conditions) with an optional Open-Meteo fallback; custom background image, animated ambient effects, 9-day forecast. Shows an explicit "unavailable" state instead of fake data when offline |
 | **Camera preview** | Live camera strip on the calendar dashboard; configures up to 2 `camera.*` entities that rotate on a timer |
-| **Tasks / Chores** | Per-person tasks, routine frequencies, completion tracking, points system |
+| **Tasks / Chores** | Per-person tasks, routine frequencies, completion tracking (complete + uncomplete), points system |
 | **Lists** | Grocery and custom lists; items persist through Home Assistant services |
-| **Meals** | Weekly meal planner with ingredient generation |
 | **Rewards** | Points and reward redemption per family member |
-| **Photos** | Family photo upload, full-screen slideshow view |
+| **Photos** | Family photo upload (downscaled/compressed in the browser before upload), full-screen sleep-mode slideshow |
 | **Sleep mode** | Screensaver with rotating photo backgrounds (shuffles every 60 s), rotating live camera card, and live weather overlay |
 | **Cameras** | Full camera tab — WebRTC when HA exposes it (e.g. go2rtc), else HLS, then MJPEG fallback; fullscreen tap |
-| **Settings** | Family profiles, PIN lock, feature toggles, remote calendar config, camera entity config |
+| **Settings** | Family profiles, PIN UI lock, feature toggles, remote calendar config, camera entity config, weather background upload (stored in HA media) |
 
 Data is stored locally in your HA config as SQLite. No cloud dependency.
 
@@ -89,11 +88,15 @@ All configuration is done through Home Assistant:
 
 See [SETUP.md](SETUP.md) for detailed configuration instructions.
 
+### Weather
+
+SkyDark uses the `weather.*` entity selected during setup (or in **Settings → Devices & Services → Skydark Family Calendar → Options**) for current conditions and the daily forecast. If no weather entity is configured (or it fails), the panel falls back to Open-Meteo using the optional ZIP code in **Settings → General → Display** (or device geolocation). When neither source is reachable it shows "Weather unavailable" rather than sample data.
+
 ### Weather card background
 
-Customize the weather card background directly in the app! 
+Customize the weather card background directly in the app!
 
-**Settings → Display → Weather Card** — upload a PNG or JPG image (max 5MB) to personalize your dashboard.
+**Settings → Display → Weather Card** — upload a PNG or JPG image (max 5 MB, compressed in the browser). The image is stored in Home Assistant media (`Calendar Images`) and only its URL is saved in settings.
 
 See [WEATHER_CARD_BACKGROUND.md](WEATHER_CARD_BACKGROUND.md) for tips on choosing images, recommended sizes, and best practices.
 
@@ -146,14 +149,31 @@ Full service schemas are available in **Settings → Devices & Services → Skyd
 
 ---
 
+## Security and privacy
+
+- Panel data (calendar events, chores, lists, photos, points, settings) is stored in Home Assistant's config directory (`config/skydark_calendar/skydark_calendar.db`) and media files in `media/Calendar Images`. All access goes through your Home Assistant user session; there is no separate cloud account.
+- The WebSocket commands and services are available to any authenticated Home Assistant user (not only admins), so use HA's user/permission model if you need to restrict access to the panel. The built-in **PIN lock** is a client-side convenience lock for a shared wall display — it is not a server-side security boundary.
+- By default weather is fetched from Home Assistant. The Open-Meteo fallback sends the configured ZIP code / device coordinates directly from the browser to `api.open-meteo.com` / `api.zippopotam.us`; configure a weather entity if the panel must stay fully local.
+- Photos and the weather background image are stored in Home Assistant media; uploaded photos are resized in the browser and capped server-side at 15 MB per image.
+
 ## Development
 
 ```bash
 cd frontend
 npm install
 npm run dev:demo    # local demo with sample data, no HA needed
+npm test            # Vitest unit tests
+npx tsc -b          # typecheck
 npm run build       # build → custom_components/skydark_calendar/www/
 ```
+
+Backend tests (plain pytest, no Home Assistant install needed):
+
+```bash
+python -m pytest tests -q
+```
+
+CI (`.github/workflows/ci.yaml`) runs the typecheck, unit tests, production build and Python tests on every pull request.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for full architecture notes, environment setup, and PR guidelines.
 

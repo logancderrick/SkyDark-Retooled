@@ -83,6 +83,46 @@ function buildDemoEvents(): CalendarEvent[] {
       external_source: CAL.kaylee,
       calendar_id: [CAL.kaylee],
     },
+    {
+      id: "demo-9",
+      title: "Museum trip",
+      start_time: weekSlot(4, 16, 0),
+      end_time: weekSlot(4, 17, 0),
+      external_source: CAL.kaylee,
+      calendar_id: [CAL.kaylee],
+    },
+    {
+      id: "demo-10",
+      title: "Piano lesson",
+      start_time: weekSlot(4, 17, 15),
+      end_time: weekSlot(4, 18, 0),
+      external_source: CAL.family,
+      calendar_id: [CAL.family],
+    },
+    {
+      id: "demo-11",
+      title: "Soccer pickup",
+      start_time: weekSlot(4, 18, 0),
+      end_time: weekSlot(4, 18, 30),
+      external_source: CAL.kaylee,
+      calendar_id: [CAL.kaylee],
+    },
+    {
+      id: "demo-12",
+      title: "Family movie night",
+      start_time: weekSlot(4, 19, 0),
+      end_time: weekSlot(4, 21, 0),
+      external_source: CAL.family,
+      calendar_id: [CAL.family],
+    },
+    {
+      id: "demo-13",
+      title: "Standup",
+      start_time: weekSlot(2, 9, 0),
+      end_time: weekSlot(2, 9, 30),
+      external_source: CAL.ahead,
+      calendar_id: [CAL.ahead],
+    },
   ];
 }
 

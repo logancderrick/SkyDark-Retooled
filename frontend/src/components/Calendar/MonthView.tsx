@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   format,
   startOfWeek,
@@ -9,9 +9,11 @@ import {
 } from "date-fns";
 import type { CalendarEvent } from "../../types/calendar";
 import type { FamilyMember } from "../../types/calendar";
-import { getEventColorStyleForDisplay } from "./EventColorPattern";
+import { getEventColorStyleForDisplay, getEventTintStyleForDisplay } from "./EventColorPattern";
+import Modal from "../Common/Modal";
 
-const MAX_VISIBLE_EVENTS = 3;
+const MAX_PREVIEW_EVENTS = 2;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 interface MonthViewProps {
   currentDate: Date;
@@ -23,6 +25,17 @@ interface MonthViewProps {
   onEventClick?: (event: CalendarEvent) => void;
 }
 
+function eventTimeLabel(event: CalendarEvent): string {
+  if (event.all_day) return "All day";
+  const start = parseISO(event.start_time);
+  if (Number.isNaN(start.getTime())) return "";
+  const startLabel = format(start, "h:mm a");
+  if (!event.end_time) return startLabel;
+  const end = parseISO(event.end_time);
+  if (Number.isNaN(end.getTime())) return startLabel;
+  return `${startLabel} – ${format(end, "h:mm a")}`;
+}
+
 export default function MonthView({
   currentDate,
   events,
@@ -31,138 +44,264 @@ export default function MonthView({
   onDateClick,
   onEventClick,
 }: MonthViewProps) {
-  const [expandedDayKeys, setExpandedDayKeys] = useState<Set<string>>(() => new Set());
-  /** Rolling four-week window aligned to week start (current week + 3 weeks). */
   const weekStart = startOfWeek(currentDate);
+  const weekStartTs = weekStart.getTime();
   const focusMonth = addDays(weekStart, 14);
-  const periodKey = format(weekStart, "yyyy-MM-dd");
-  useEffect(() => {
-    setExpandedDayKeys(new Set());
-  }, [periodKey]);
+  const [dayModalKey, setDayModalKey] = useState<string | null>(null);
 
-  const days: Date[] = Array.from({ length: 28 }, (_, i) => addDays(weekStart, i));
+  const days = useMemo(
+    () => Array.from({ length: 28 }, (_, i) => addDays(new Date(weekStartTs), i)),
+    [weekStartTs],
+  );
 
-  const getEventsForDay = (d: Date) => {
-    const dStr = format(d, "yyyy-MM-dd");
-    return events.filter((e) => {
-      const start = parseISO(e.start_time);
-      const startStr = format(start, "yyyy-MM-dd");
-      if (e.end_time) {
-        const end = parseISO(e.end_time);
-        const endStr = format(end, "yyyy-MM-dd");
-        return dStr >= startStr && dStr <= endStr;
-      }
-      return startStr === dStr;
+  // Group events into a day -> events[] map once per render instead of scanning
+  // the full event list for every cell (28x).
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const d of days) map.set(format(d, "yyyy-MM-dd"), []);
+    const sorted = [...events].sort((a, b) => {
+      const aAll = Boolean(a.all_day);
+      const bAll = Boolean(b.all_day);
+      if (aAll !== bAll) return aAll ? -1 : 1;
+      return parseISO(a.start_time).getTime() - parseISO(b.start_time).getTime();
     });
-  };
+    for (const ev of sorted) {
+      const start = parseISO(ev.start_time);
+      if (Number.isNaN(start.getTime())) continue;
+      const startKey = format(start, "yyyy-MM-dd");
+      const end = ev.end_time ? parseISO(ev.end_time) : start;
+      const endKey = Number.isNaN(end.getTime()) ? startKey : format(end, "yyyy-MM-dd");
+      for (const d of days) {
+        const key = format(d, "yyyy-MM-dd");
+        if (key >= startKey && key <= endKey) map.get(key)?.push(ev);
+      }
+    }
+    return map;
+  }, [days, events]);
 
-  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const modalDate = useMemo(
+    () => (dayModalKey ? days.find((d) => format(d, "yyyy-MM-dd") === dayModalKey) ?? null : null),
+    [dayModalKey, days],
+  );
+  const modalEvents = dayModalKey ? eventsByDay.get(dayModalKey) ?? [] : [];
 
   return (
-    <div className="grid grid-cols-7 gap-px bg-skydark-grid-line rounded-lg overflow-hidden">
-      {weekDays.map((wd) => (
-        <div
-          key={wd}
-          className="bg-skydark-surface-muted p-2 text-center text-sm font-semibold text-skydark-text"
-        >
-          {wd}
-        </div>
-      ))}
-      {days.map((d) => {
-        const dayKey = format(d, "yyyy-MM-dd");
-        const dayEvents = getEventsForDay(d);
-        const isExpanded = expandedDayKeys.has(dayKey);
-        const visibleEvents = isExpanded ? dayEvents : dayEvents.slice(0, MAX_VISIBLE_EVENTS);
-        const moreCount = isExpanded ? 0 : Math.max(0, dayEvents.length - MAX_VISIBLE_EVENTS);
-        const isCurrentMonth = isSameMonth(d, focusMonth);
-
-        return (
+    <div className="flex h-full min-h-0 flex-col gap-1.5 sm:gap-2">
+      {/* Weekday header */}
+      <div className="grid shrink-0 grid-cols-7 gap-1 sm:gap-2">
+        {WEEKDAYS.map((wd) => (
           <div
-            key={d.toISOString()}
-            className={`bg-skydark-surface min-h-[100px] p-1 flex flex-col transition-colors ${
-              isExpanded ? "ring-1 ring-skydark-accent/40 bg-skydark-surface-muted/40" : ""
-            }`}
-            onClick={() => onDateClick?.(d)}
+            key={wd}
+            className="rounded-lg bg-skydark-surface-muted py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-skydark-text-secondary"
           >
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDateClick?.(d);
-              }}
-              className={`text-left text-sm w-6 h-6 rounded-full flex items-center justify-center mb-1 ${
-                !isCurrentMonth ? "text-skydark-text-secondary opacity-60" : "text-skydark-text"
-              } ${isToday(d) ? "bg-red-100 text-red-700 font-semibold dark:bg-red-950/70 dark:text-red-200" : ""}`}
-              data-compact
+            {wd}
+          </div>
+        ))}
+      </div>
+
+      {/* 4-week grid that fills the available height; each day scrolls internally */}
+      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-4 gap-1 sm:gap-2">
+        {days.map((d) => {
+          const dayKey = format(d, "yyyy-MM-dd");
+          const dayEvents = eventsByDay.get(dayKey) ?? [];
+          const visibleEvents = dayEvents.slice(0, MAX_PREVIEW_EVENTS);
+          const overflowCount = dayEvents.length - visibleEvents.length;
+          const isCurrentMonth = isSameMonth(d, focusMonth);
+          const today = isToday(d);
+          const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+          const dayLabel = format(d, "EEEE, MMMM d");
+
+          return (
+            <div
+              key={dayKey}
+              role="group"
+              aria-label={`${dayLabel}: ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}`}
+              className={`group flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border transition-colors ${
+                today
+                  ? "border-skydark-accent bg-skydark-surface ring-1 ring-skydark-accent/35"
+                  : isWeekend
+                    ? "border-skydark-border bg-skydark-surface-muted/50"
+                    : "border-skydark-border bg-skydark-surface"
+              } ${isCurrentMonth ? "" : "opacity-65"}`}
             >
-              {format(d, "d")}
-            </button>
-            <div className={`space-y-1 ${isExpanded ? "overflow-y-auto max-h-48" : "flex-1 overflow-hidden"}`}>
-              {visibleEvents.map((ev) => {
-                const { style: colorStyle, borderColor } = getEventColorStyleForDisplay(
-                  ev,
-                  familyMembers,
-                  remoteCalendarColors
-                );
-                return (
+              {/* Day header: date button adds an event; count opens the day panel */}
+              <div className="flex shrink-0 items-center justify-between gap-1 px-1.5 pb-1 pt-1.5">
+                <button
+                  type="button"
+                  data-compact
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDateClick?.(d);
+                  }}
+                  aria-label={`Add event on ${dayLabel}`}
+                  title={`Add event on ${dayLabel}`}
+                  className={`flex h-9 w-9 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent ${
+                    today
+                      ? "bg-skydark-accent text-white shadow-sm"
+                      : isCurrentMonth
+                        ? "text-skydark-text hover:bg-skydark-surface-hover"
+                        : "text-skydark-text-secondary hover:bg-skydark-surface-hover"
+                  }`}
+                >
+                  {format(d, "d")}
+                </button>
+                {dayEvents.length > 0 && (
                   <button
-                    key={ev.id}
                     type="button"
+                    data-compact
                     onClick={(e) => {
                       e.stopPropagation();
+                      setDayModalKey(dayKey);
+                    }}
+                    aria-label={`View all ${dayEvents.length} events on ${dayLabel}`}
+                    className="rounded-full bg-skydark-surface-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                  >
+                    {dayEvents.length}
+                  </button>
+                )}
+              </div>
+
+              {/* Scrollable event list. Touch-friendly chips, native momentum scroll. */}
+              <div
+                className="skydark-day-scroll min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5"
+                style={{ touchAction: "pan-y" }}
+              >
+                {dayEvents.length === 0 ? (
+                  <button
+                    type="button"
+                    data-compact
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDateClick?.(d);
+                    }}
+                    aria-label={`Add event on ${dayLabel}`}
+                    className="h-full w-full rounded-lg px-2 py-1 text-xs font-medium text-skydark-text-secondary opacity-60 transition-opacity hover:bg-skydark-surface-hover focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+                  >
+                    + Add
+                  </button>
+                ) : (
+                  visibleEvents.map((ev) => {
+                    const tint = getEventTintStyleForDisplay(
+                      ev,
+                      familyMembers,
+                      remoteCalendarColors,
+                    );
+                    const { borderColor } = getEventColorStyleForDisplay(
+                      ev,
+                      familyMembers,
+                      remoteCalendarColors,
+                    );
+                    const timeLabel = eventTimeLabel(ev);
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        data-compact
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEventClick?.(ev);
+                        }}
+                        title={`${ev.title}${timeLabel ? ` · ${timeLabel}` : ""}`}
+                        aria-label={`${ev.title}${timeLabel ? `, ${timeLabel}` : ""}`}
+                        className="flex min-h-[36px] w-full min-w-0 items-center gap-1.5 rounded-lg border border-skydark-border/60 px-1.5 py-1 text-left transition-all hover:shadow-sm active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                        style={{
+                          ...tint,
+                          borderLeftWidth: 4,
+                          borderLeftColor: borderColor,
+                        }}
+                      >
+                        {!ev.all_day && timeLabel && (
+                          <span className="shrink-0 text-[10px] font-semibold tabular-nums text-skydark-text-secondary">
+                            {timeLabel.split(" – ")[0]}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-skydark-text">
+                          {ev.title}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              {overflowCount > 0 && (
+                <button
+                  type="button"
+                  data-compact
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDayModalKey(dayKey);
+                  }}
+                  aria-label={`Show all ${dayEvents.length} events on ${dayLabel}`}
+                  className="mx-1.5 mb-1.5 flex min-h-[28px] shrink-0 items-center justify-center rounded-lg bg-skydark-surface-muted px-2 text-[11px] font-semibold text-skydark-text-secondary transition-colors hover:bg-skydark-surface-hover hover:text-skydark-text focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                >
+                  View all {dayEvents.length}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Day detail panel: comfortable scrolling + large tap targets for busy days */}
+      <Modal
+        open={!!modalDate}
+        onClose={() => setDayModalKey(null)}
+        title={modalDate ? format(modalDate, "EEEE, MMMM d") : ""}
+        variant="slideRight"
+        rightAction={
+          modalDate ? (
+            <button
+              type="button"
+              data-compact
+              onClick={() => {
+                const target = modalDate;
+                setDayModalKey(null);
+                onDateClick?.(target);
+              }}
+              aria-label="Add event on this day"
+              className="rounded-lg bg-skydark-accent px-2.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              + Add
+            </button>
+          ) : null
+        }
+      >
+        {modalEvents.length === 0 ? (
+          <p className="text-sm text-skydark-text-secondary">No events on this day.</p>
+        ) : (
+          <ul className="space-y-2">
+            {modalEvents.map((ev) => {
+              const { borderColor } = getEventColorStyleForDisplay(
+                ev,
+                familyMembers,
+                remoteCalendarColors,
+              );
+              return (
+                <li key={ev.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDayModalKey(null);
                       onEventClick?.(ev);
                     }}
-                    className="w-full text-left rounded-sm overflow-hidden min-h-[24px] flex items-center px-2 py-1 text-xs font-medium truncate transition-shadow hover:shadow-sm"
-                    style={{
-                      ...colorStyle,
-                      borderLeft: `4px solid ${borderColor}`,
-                    }}
-                    title={ev.title}
-                    data-compact
+                    className="flex w-full items-center gap-3 rounded-xl border border-skydark-border bg-skydark-surface p-3 text-left transition-colors hover:bg-skydark-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-skydark-accent"
+                    style={{ borderLeftWidth: 5, borderLeftColor: borderColor }}
                   >
-                    <span className="block truncate text-skydark-text">{ev.title}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-base font-semibold text-skydark-text">{ev.title}</p>
+                      <p className="mt-0.5 text-sm text-skydark-text-secondary">
+                        {eventTimeLabel(ev)}
+                        {ev.location ? ` · ${ev.location}` : ""}
+                      </p>
+                    </div>
                   </button>
-                );
-              })}
-            </div>
-            {moreCount > 0 && (
-              <button
-                type="button"
-                className="mt-1 inline-flex w-fit items-center gap-1 rounded-md bg-skydark-surface-muted px-2 py-1 text-[11px] font-semibold text-skydark-text-secondary hover:text-skydark-text hover:bg-skydark-surface-hover focus:outline-none focus:ring-2 focus:ring-skydark-accent shrink-0"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpandedDayKeys((prev) => {
-                    const next = new Set(prev);
-                    next.add(dayKey);
-                    return next;
-                  });
-                }}
-                aria-label={`Show ${moreCount} more event${moreCount === 1 ? "" : "s"} on ${format(d, "MMMM d")}`}
-                data-compact
-              >
-                +{moreCount} {moreCount === 1 ? "event" : "events"}
-              </button>
-            )}
-            {isExpanded && dayEvents.length > MAX_VISIBLE_EVENTS && (
-              <button
-                type="button"
-                className="mt-1 inline-flex w-fit items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-skydark-text-secondary hover:text-skydark-text hover:underline focus:outline-none focus:ring-2 focus:ring-skydark-accent shrink-0"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpandedDayKeys((prev) => {
-                    const next = new Set(prev);
-                    next.delete(dayKey);
-                    return next;
-                  });
-                }}
-                data-compact
-              >
-                Show less
-              </button>
-            )}
-          </div>
-        );
-      })}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Modal>
     </div>
   );
 }

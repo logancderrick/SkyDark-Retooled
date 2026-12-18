@@ -360,6 +360,26 @@ export function eventToCalendarEvent(e: SkydarkEvent): CalendarEvent {
 
 const DOMAIN = "skydark_calendar";
 
+export async function serviceUpdateEvent(
+  conn: Connection,
+  data: {
+    event_id: string;
+    title?: string;
+    start_time?: string;
+    end_time?: string | null;
+    all_day?: boolean;
+    description?: string;
+    location?: string;
+    calendar_ids?: string[];
+  }
+): Promise<unknown> {
+  return callService(conn, DOMAIN, "update_event", data);
+}
+
+export async function serviceDeleteEvent(conn: Connection, eventId: string): Promise<unknown> {
+  return callService(conn, DOMAIN, "delete_event", { event_id: eventId });
+}
+
 export async function serviceAddEvent(
   conn: Connection,
   data: {
@@ -478,6 +498,33 @@ export async function serviceCompleteTask(
   data: { task_id: string; completed_date?: string; points?: number }
 ): Promise<unknown> {
   return callService(conn, DOMAIN, "complete_task", data);
+}
+
+export async function serviceUncompleteTask(conn: Connection, taskId: string): Promise<unknown> {
+  return callService(conn, DOMAIN, "uncomplete_task", { task_id: taskId });
+}
+
+export async function serviceSetListItemCompleted(
+  conn: Connection,
+  itemId: string,
+  completed: boolean
+): Promise<unknown> {
+  return callService(conn, DOMAIN, "set_list_item_completed", {
+    item_id: itemId,
+    completed,
+  });
+}
+
+export async function saveWeatherBackgroundWS(
+  conn: Connection,
+  dataUrl: string,
+  previousUrl?: string
+): Promise<{ url: string }> {
+  return send(conn, {
+    type: "skydark_calendar/save_weather_background",
+    data_url: dataUrl,
+    ...(previousUrl ? { previous_url: previousUrl } : {}),
+  });
 }
 
 export async function serviceAddReward(

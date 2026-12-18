@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { useSkydarkDataContext } from "../contexts/SkydarkDataContext";
-import { useWeatherData } from "../hooks/useWeeklyWeather";
 
 function BootstrapSplash() {
   return (
@@ -12,16 +11,15 @@ function BootstrapSplash() {
 }
 
 /**
- * Delays showing the main shell until SkyDark’s first HA payload has finished loading and the
- * first weather request has settled, so the header and calendar are not briefly populated with
- * local defaults / mock forecast tiles.
+ * Delays showing the main shell until SkyDark's first HA payload has finished loading.
+ * Weather loads in the background (inside WeatherProvider) so a slow or offline
+ * weather request never blocks the calendar from opening.
  */
 export default function AppBootstrapGate({ children }: { children: ReactNode }) {
   const skydark = useSkydarkDataContext();
-  const weather = useWeatherData();
 
   const skydarkSettled = skydark?.data == null ? true : !skydark.data.loading;
-  const ready = skydarkSettled && weather.initialFetchComplete;
+  const ready = skydarkSettled;
 
   if (!ready) {
     return <BootstrapSplash />;

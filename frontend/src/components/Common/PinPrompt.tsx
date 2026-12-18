@@ -2,8 +2,9 @@
  * Modal PIN entry with numeric keypad (0-9). Used for redeeming rewards and protected actions.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 interface PinPromptProps {
   open: boolean;
@@ -37,6 +38,9 @@ export default function PinPrompt({
   const [error, setError] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, dialogRef, onClose);
 
   useEffect(() => {
     if (open) {
@@ -47,18 +51,13 @@ export default function PinPrompt({
   }, [open, externalError]);
 
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    if (open) {
-      document.addEventListener("keydown", handleEscape);
-      document.body.style.overflow = "hidden";
-    }
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const handleDigit = (d: string) => {
     if (d === "⌫") {
@@ -118,13 +117,18 @@ export default function PinPrompt({
             onClick={onClose}
           >
             <motion.div
+              ref={dialogRef}
+              tabIndex={-1}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
               className="bg-skydark-surface rounded-2xl shadow-xl max-w-xs w-full p-6"
             >
-              <h3 className="text-lg font-semibold text-skydark-text mb-2">{title}</h3>
+              <h3 id={titleId} className="text-lg font-semibold text-skydark-text mb-2">{title}</h3>
               <div className="flex items-center justify-center gap-1 mb-4 h-12 rounded-xl bg-skydark-surface-muted px-3">
                 <span className="text-xl font-mono tracking-widest text-skydark-text">
                   {pin.replace(/./g, "•")}

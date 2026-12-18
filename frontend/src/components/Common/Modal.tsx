@@ -1,5 +1,6 @@
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useId, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 export type ModalVariant = "center" | "slideRight";
 
@@ -15,19 +16,18 @@ interface ModalProps {
 }
 
 export default function Modal({ open, onClose, title, children, variant = "center", rightAction }: ModalProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, dialogRef, onClose);
+
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    if (open) {
-      document.addEventListener("keydown", handleEscape);
-      document.body.style.overflow = "hidden";
-    }
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const isSlideRight = variant === "slideRight";
 
@@ -61,21 +61,23 @@ export default function Modal({ open, onClose, title, children, variant = "cente
                   ? "bg-skydark-surface w-full max-w-md sm:max-w-lg flex flex-col h-full overflow-hidden pointer-events-auto rounded-l-2xl shadow-skydark-modal"
                   : "bg-skydark-surface rounded-modal shadow-skydark-modal max-w-lg w-full max-h-[90vh] overflow-hidden flex flex-col pointer-events-auto"
               }
+              ref={dialogRef}
+              tabIndex={-1}
               onClick={(e) => e.stopPropagation()}
               role="dialog"
               aria-modal="true"
-              aria-labelledby="modal-title"
+              aria-labelledby={titleId}
             >
               <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 p-4 border-b border-skydark-border shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
                   className="p-2 -ml-2 rounded-lg hover:bg-skydark-surface-muted text-skydark-text-secondary"
-                  aria-label="Back"
+                  aria-label="Close"
                 >
                   ←
                 </button>
-                <h2 id="modal-title" className="text-lg font-semibold text-skydark-text text-center min-w-0">
+                <h2 id={titleId} className="text-lg font-semibold text-skydark-text text-center min-w-0">
                   {title}
                 </h2>
                 <div className="w-10 flex justify-end">{rightAction ?? null}</div>

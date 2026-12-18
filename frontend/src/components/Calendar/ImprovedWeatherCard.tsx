@@ -124,29 +124,18 @@ function ConditionGlyph({ condition, size = 36 }: { condition: Condition; size?:
 }
 
 
-function SunriseIcon() {
+function DropletIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M3 19h18M5 16a7 7 0 0 1 14 0M12 4v5M5.6 9.6l2.1 2.1M18.4 9.6l-2.1 2.1"
-        stroke="#FBBF24"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
+    <svg width="12" height="12" viewBox="0 0 24 24" className="shrink-0 fill-current opacity-80" aria-hidden>
+      <path d="M12 2C8.5 7 5 11.5 5 15a7 7 0 0 0 14 0c0-3.5-3.5-8-7-13z" />
     </svg>
   );
 }
 
-function SunsetIcon() {
+function WindIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M3 19h18M5 16a7 7 0 0 1 14 0M12 9V4M5.6 9.6l2.1 2.1M18.4 9.6l-2.1 2.1"
-        stroke="#A78BFA"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-      <path d="M9 21l3-3 3 3" stroke="#A78BFA" strokeWidth="1.7" strokeLinecap="round" />
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="shrink-0 opacity-80" aria-hidden>
+      <path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" />
     </svg>
   );
 }
@@ -251,23 +240,23 @@ function DragScroll({ children, className = "" }: { children: ReactNode; classNa
 function SimpleForecastRow({ days }: { days: WeeklyDay[] }) {
   return (
     <DragScroll className="-mx-1">
-      <ul className="flex items-stretch gap-2 px-1 pb-1">
+      <ul className="flex w-full items-stretch gap-1.5 px-1 pb-1">
         {days.map((d, i) => (
           <li
             key={`sf-${i}`}
-            className="flex min-w-[84px] flex-col items-center gap-1.5 rounded-lg border border-white/10 bg-slate-950/35 px-2.5 py-2.5 text-white"
+            className="flex min-w-[64px] flex-1 flex-col items-center gap-0.5 rounded-lg border border-white/10 bg-slate-950/45 px-1 py-1.5 text-white backdrop-blur-sm"
           >
-            <span className="text-sm font-semibold uppercase tracking-wide text-white/85">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-white/85">
               {shortDay(d.dayLabel, i)}
             </span>
-            <ConditionGlyph condition={d.condition} size={38} />
-            <div className="flex flex-col items-center text-base tabular-nums leading-tight">
-              <span className="text-white">{d.tempMax}°</span>
+            <ConditionGlyph condition={d.condition} size={28} />
+            <div className="flex items-baseline gap-1 text-xs tabular-nums leading-tight">
+              <span className="font-semibold text-white">{d.tempMax}°</span>
               <span className="text-white/55">{d.tempMin}°</span>
             </div>
             {d.precipitationIn ? (
               <div
-                className="mt-0.5 rounded-md bg-sky-400/25 px-1.5 py-0.5 text-sm font-medium text-sky-100"
+                className="rounded-md bg-sky-400/25 px-1 py-0.5 text-[10px] font-medium text-sky-100"
                 title={`${d.precipitationIn} in precipitation`}
               >
                 {d.precipitationIn.toFixed(2).replace(/\.?0+$/, "")} in
@@ -308,7 +297,8 @@ export default function ImprovedWeatherCard({
   const cur = current;
 
 
-  const condition = cur?.condition ?? "sunny";
+  const condition = cur?.condition ?? today?.condition ?? "cloudy";
+  const unavailable = !cur && days.length === 0;
 
 
   return (
@@ -323,58 +313,55 @@ export default function ImprovedWeatherCard({
         alt=""
         aria-hidden
         decoding="async"
-        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[center_55%]"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[center_38%]"
       />
-      <div className="relative z-10 flex flex-col gap-2.5 p-4 sm:p-4">
-        {/* header */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ConditionGlyph condition={condition} size={44} />
-            <div className="leading-tight">
-              <p className="text-xl font-semibold tracking-tight drop-shadow">
-                {conditionLabel(condition)}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-slate-950/50"
+      />
+      <div className="relative z-10 flex flex-col gap-2 p-3">
+        {/* Compact header: current conditions on one row */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <ConditionGlyph condition={condition} size={38} />
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-base font-semibold tracking-tight drop-shadow">
+                {unavailable ? "Weather unavailable" : conditionLabel(condition)}
               </p>
-              <p className="text-xs text-white/75">{locationLabel || locationFallback}</p>
+              <p className="truncate text-[11px] text-white/75">
+                {locationLabel || locationFallback}
+              </p>
             </div>
           </div>
-          <div className="text-right leading-tight">
-            <p className="text-5xl font-bold tabular-nums drop-shadow">
-              {cur ? `${cur.temperature}°` : "—"}
-            </p>
-            {today && (
-              <p className="mt-1 text-xl tabular-nums text-white/80">
-                {today.tempMax}° / {today.tempMin}°
+          <div className="flex shrink-0 items-center gap-3 text-right leading-tight">
+            <div>
+              <p className="text-4xl font-bold tabular-nums drop-shadow">
+                {cur ? `${cur.temperature}°` : "—"}
               </p>
-            )}
-            {cur?.humidity != null && (
-              <p className="mt-1 flex items-center justify-end gap-1 text-base tabular-nums text-white/70">
-                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current opacity-80" aria-hidden>
-                  <path d="M12 2C8.5 7 5 11.5 5 15a7 7 0 0 0 14 0c0-3.5-3.5-8-7-13z" />
-                </svg>
-                {cur.humidity}%
-              </p>
-            )}
-            {(today?.sunriseIso || today?.sunsetIso) && (
-              <p className="mt-1 flex flex-wrap items-center justify-end gap-2 text-base tabular-nums text-white/65">
-                {today?.sunriseIso ? (
-                  <span className="inline-flex items-center gap-1">
-                    <SunriseIcon />
-                    {formatTime(today.sunriseIso)}
-                  </span>
-                ) : null}
-                {today?.sunriseIso && today?.sunsetIso ? (
-                  <span className="text-white/30" aria-hidden>
-                    ·
-                  </span>
-                ) : null}
-                {today?.sunsetIso ? (
-                  <span className="inline-flex items-center gap-1">
-                    <SunsetIcon />
-                    {formatTime(today.sunsetIso)}
-                  </span>
-                ) : null}
-              </p>
-            )}
+              {today && (
+                <p className="text-xs tabular-nums text-white/80">
+                  {today.tempMax}° / {today.tempMin}°
+                </p>
+              )}
+            </div>
+            <div className="hidden flex-col items-end gap-0.5 text-[11px] tabular-nums text-white/75 sm:flex">
+              {cur?.humidity != null && (
+                <span className="inline-flex items-center gap-1">
+                  <DropletIcon /> {cur.humidity}%
+                </span>
+              )}
+              {(today?.sunriseIso || today?.sunsetIso) && (
+                <span className="inline-flex items-center gap-1.5">
+                  {today?.sunriseIso ? <span>↑ {formatTime(today.sunriseIso)}</span> : null}
+                  {today?.sunsetIso ? <span>↓ {formatTime(today.sunsetIso)}</span> : null}
+                </span>
+              )}
+              {cur?.windMph != null && (
+                <span className="inline-flex items-center gap-1">
+                  <WindIcon /> {cur.windMph} mph
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

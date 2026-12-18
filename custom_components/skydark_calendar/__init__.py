@@ -7,7 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import homeassistant.helpers.config_validation as cv
-from homeassistant.components.frontend import async_register_built_in_panel, async_remove_panel
+from homeassistant.components.frontend import (
+    async_register_built_in_panel,
+    async_remove_panel,
+)
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -118,15 +121,19 @@ def _index_html_mtime_ns(www_path: Path) -> str:
 
 _SERVICES = (
     "add_event",
+    "update_event",
+    "delete_event",
     "add_task",
     "update_task",
     "complete_task",
+    "uncomplete_task",
     "delete_task",
     "add_points",
     "add_reward",
     "delete_reward",
     "redeem_reward",
     "add_list_item",
+    "set_list_item_completed",
     "create_list",
     "add_meal_recipe",
     "add_meal",
