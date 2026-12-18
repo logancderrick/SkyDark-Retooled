@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { CurrentWeather, WeeklyDay } from "../../hooks/useWeeklyWeather";
 import { getWeatherIcon } from "../../hooks/useWeeklyWeather";
 import { weatherCardBackgroundUrl } from "../../lib/branding";
@@ -245,6 +246,45 @@ function DragScroll({ children, className = "" }: { children: ReactNode; classNa
 }
 
 /* -------------------------------------------------------------------------- */
+/* Full-size photo lightbox (portal, Escape + backdrop close)                 */
+/* -------------------------------------------------------------------------- */
+
+function PhotoLightbox({ src, open, onClose }: { src: string; open: boolean; onClose: () => void }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Family photo"
+      onClick={onClose}
+    >
+      <img
+        src={src}
+        alt="Family photo, full size"
+        className="max-h-[80vh] max-w-full rounded-lg object-contain"
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>,
+    document.body,
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Horizontal scrollable forecast                                             */
 /* -------------------------------------------------------------------------- */
 
@@ -307,7 +347,9 @@ export default function ImprovedWeatherCard({
   compact = false,
 }: ImprovedWeatherCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const days = useMemo(() => weekly.slice(0, 9), [weekly]);
+  const photoSrc = backgroundImageUrl || weatherCardBackgroundUrl;
   const today = days[0];
   const cur = current;
 
@@ -399,49 +441,95 @@ export default function ImprovedWeatherCard({
         <SimpleForecastRow days={days} />
       </div>
       ) : (
-      <button
-        type="button"
-        data-compact
-        onClick={() => setExpanded(true)}
-        aria-expanded="false"
-        aria-label="Expand weather forecast"
-        className="relative z-10 flex w-full items-center gap-3 px-3 py-2 text-left"
-      >
-        <ConditionGlyph condition={condition} size={30} />
-        <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-semibold tracking-tight drop-shadow">
-            {unavailable ? "Weather unavailable" : conditionLabel(condition)}
-          </p>
-          <p className="truncate text-xs text-white/75">{locationLabel || locationFallback}</p>
-        </div>
-        <div className="ml-auto flex shrink-0 items-baseline gap-2 leading-tight">
-          <span className="text-2xl font-bold tabular-nums drop-shadow">
-            {cur ? `${cur.temperature}°` : "—"}
-          </span>
-          {today && (
-            <span className="text-xs tabular-nums text-white/80">
-              {today.tempMax}° / {today.tempMin}°
-            </span>
-          )}
-        </div>
-        <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:flex" aria-hidden>
-          {days.slice(0, 7).map((d, i) => (
-            <div
-              key={`strip-${i}`}
-              className="flex min-w-[44px] flex-col items-center gap-0.5 rounded-md bg-slate-950/40 px-1 py-1"
-            >
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">
-                {shortDay(d, i)}
-              </span>
-              <span className="text-sm leading-none">{getWeatherIcon(d.condition)}</span>
-              <span className="text-[11px] tabular-nums leading-tight text-white/90">
-                {d.tempMax}°<span className="text-white/55">/{d.tempMin}°</span>
-              </span>
+      <div className="relative z-10 flex h-[140px] items-stretch gap-3 p-3 xl:h-[170px]">
+        {/* Left: current conditions + 7-day tiles spread across the free width */}
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+          <button
+            type="button"
+            data-compact
+            onClick={() => setExpanded(true)}
+            aria-expanded="false"
+            aria-label="Expand weather forecast"
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <ConditionGlyph condition={condition} size={34} />
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-base font-semibold tracking-tight drop-shadow">
+                  {unavailable ? "Weather unavailable" : conditionLabel(condition)}
+                </p>
+                <p className="truncate text-[12px] text-white/75">
+                  {locationLabel || locationFallback}
+                </p>
+              </div>
             </div>
-          ))}
+            <div className="flex shrink-0 items-center gap-3 text-right leading-tight">
+              <div>
+                <p className="text-4xl font-bold tabular-nums drop-shadow">
+                  {cur ? `${cur.temperature}°` : "—"}
+                </p>
+                {today && (
+                  <p className="text-[12px] tabular-nums text-white/80">
+                    {today.tempMax}° / {today.tempMin}°
+                  </p>
+                )}
+              </div>
+              <div className="hidden flex-col items-end gap-0.5 text-[12px] tabular-nums text-white/75 sm:flex">
+                {cur?.humidity != null && (
+                  <span className="inline-flex items-center gap-1">
+                    <DropletIcon /> {cur.humidity}%
+                  </span>
+                )}
+                {(today?.sunriseIso || today?.sunsetIso) && (
+                  <span className="inline-flex items-center gap-1.5">
+                    {today?.sunriseIso ? <span>↑ {formatTime(today.sunriseIso)}</span> : null}
+                    {today?.sunsetIso ? <span>↓ {formatTime(today.sunsetIso)}</span> : null}
+                  </span>
+                )}
+                {cur?.windMph != null && (
+                  <span className="inline-flex items-center gap-1">
+                    <WindIcon /> {cur.windMph} mph
+                  </span>
+                )}
+              </div>
+            </div>
+          </button>
+          <ul className="flex w-full items-stretch gap-1.5" aria-hidden>
+            {days.slice(0, 7).map((d, i) => (
+              <li
+                key={`strip-${i}`}
+                className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-md bg-slate-950/40 px-1 py-1"
+              >
+                <span className="w-full truncate text-center text-[12px] font-semibold uppercase tracking-wide text-white/80">
+                  {shortDay(d, i)}
+                </span>
+                <span className="text-base leading-none">{getWeatherIcon(d.condition)}</span>
+                <span className="whitespace-nowrap text-[12px] tabular-nums leading-tight text-white/90">
+                  {d.tempMax}°<span className="text-white/55"> / {d.tempMin}°</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-      </button>
+        {/* Right: full cover photo, uncropped at its natural 2.85:1 aspect */}
+        <button
+          type="button"
+          onClick={() => setLightboxOpen(true)}
+          aria-label="Open family photo full size"
+          className="h-full shrink-0 overflow-hidden rounded-xl bg-slate-950/40 ring-1 ring-white/10 transition-opacity hover:opacity-90"
+          style={{ aspectRatio: "1920 / 674" }}
+        >
+          <img
+            src={photoSrc}
+            alt="Family photo"
+            decoding="async"
+            draggable={false}
+            className="h-full w-full object-contain"
+          />
+        </button>
+      </div>
       )}
+      <PhotoLightbox src={photoSrc} open={lightboxOpen} onClose={() => setLightboxOpen(false)} />
     </section>
   );
 }
