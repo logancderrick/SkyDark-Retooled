@@ -102,6 +102,14 @@ const WEATHER_RETRY_MAX_MS = 60_000;
 const WEATHER_RETRY_BACKOFF = 1.5;
 const WEATHER_HIDDEN_CHECK_MS = 30_000;
 
+/** Non-transient: no ZIP configured and geolocation is denied/unavailable. */
+export class WeatherLocationError extends Error {
+  constructor() {
+    super("No weather location available");
+    this.name = "WeatherLocationError";
+  }
+}
+
 function mapWeatherCode(code: number | undefined): WeeklyDay["condition"] {
   if (typeof code !== "number") return "sunny";
   if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
@@ -570,7 +578,7 @@ async function fetchOpenMeteoWeather(
   // Without a ZIP or granted geolocation there is no real location — never show a
   // made-up fallback city (previously New York).
   if (!coords) {
-    throw new Error("No weather location available");
+    throw new WeatherLocationError();
   }
   const { lat, lon } = coords;
   const url = new URL("https://api.open-meteo.com/v1/forecast");
@@ -668,6 +676,7 @@ function useWeatherDataState(): WeatherDataWithMeta {
       setRefreshing(true);
       let result: { data: WeatherData; label: string | null; source: WeatherSource } | null = null;
       let lastError: string | null = null;
+      let locationUnavailable = false;
 
       try {
         if (conn && weatherEntityId) {
@@ -686,6 +695,9 @@ function useWeatherDataState(): WeatherDataWithMeta {
             result = { ...om, source: "open-meteo" };
           } catch (err) {
             lastError = err instanceof Error ? err.message : "Weather request failed";
+            if (err instanceof WeatherLocationError) {
+              locationUnavailable = true;
+            }
           }
         }
 
@@ -701,14 +713,19 @@ function useWeatherDataState(): WeatherDataWithMeta {
           schedule(WEATHER_REFRESH_MS + Math.floor(Math.random() * 60_000));
         } else {
           // Transient failure: keep last-good data (do not blank the card) and
-          // retry with exponential backoff, mirroring useSkydarkData.
+          // retry with exponential backoff, mirroring useSkydarkData. A missing
+          // location is permanent, so surface it and stop scheduling retries.
           setError(lastError ?? "Weather unavailable");
-          const delay = Math.min(
-            WEATHER_RETRY_BASE_MS * Math.pow(WEATHER_RETRY_BACKOFF, retryCountRef.current),
-            WEATHER_RETRY_MAX_MS,
-          );
-          retryCountRef.current += 1;
-          schedule(delay);
+          if (locationUnavailable) {
+            retryCountRef.current = 0;
+          } else {
+            const delay = Math.min(
+              WEATHER_RETRY_BASE_MS * Math.pow(WEATHER_RETRY_BACKOFF, retryCountRef.current),
+              WEATHER_RETRY_MAX_MS,
+            );
+            retryCountRef.current += 1;
+            schedule(delay);
+          }
         }
       } finally {
         if (!cancelled) {

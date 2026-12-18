@@ -54,6 +54,7 @@ export default function HaCameraWebRtc({
     const localIceQueue: RTCIceCandidate[] = [];
     let wsOfferStarted = false;
     let iceRestart = false;
+    let restartCount = 0;
 
     const cleanup = () => {
       wsOfferStarted = false;
@@ -161,6 +162,17 @@ export default function HaCameraWebRtc({
         }
         const offerSdp = `${offer.sdp!}${sdpExtra}`;
 
+        // Unsubscribe the previous offer subscription before replacing it (e.g. on ICE
+        // restart) so HA websocket subscriptions are not leaked.
+        const previousUnsub = unsubPromise;
+        if (previousUnsub) {
+          try {
+            await previousUnsub.then((unsub) => unsub());
+          } catch {
+            // ignore — best effort cleanup
+          }
+          unsubPromise = null;
+        }
         unsubPromise = webRtcOffer(connection, entityId, offerSdp, (ev) => {
           void handleOfferEvent(ev);
         });
@@ -196,7 +208,16 @@ export default function HaCameraWebRtc({
         };
 
         pc.oniceconnectionstatechange = () => {
-          if (pc.iceConnectionState === "failed") {
+          if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+            restartCount = 0;
+          } else if (pc.iceConnectionState === "failed") {
+            // Cap consecutive ICE restarts; after two failed attempts fall back to MJPEG.
+            if (restartCount >= 2) {
+              onFatalErrorRef.current();
+              cleanup();
+              return;
+            }
+            restartCount += 1;
             // restartIce() re-triggers `negotiationneeded`; clear the in-flight flag first
             // or startNegotiation() returns early and the stream freezes with no fallback.
             iceRestart = true;

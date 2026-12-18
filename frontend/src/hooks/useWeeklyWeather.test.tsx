@@ -144,4 +144,23 @@ describe("useWeatherData", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+  it("does not schedule retries when the location is unavailable", async () => {
+    vi.useFakeTimers();
+    stubGeolocation("deny");
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock;
+
+    const { result } = renderHook(() => useWeatherData(), { wrapper: Wrapper });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(result.current.available).toBe(false);
+    expect(result.current.error).toBe("No weather location available");
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Non-retryable: no backoff timer should be pending.
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
