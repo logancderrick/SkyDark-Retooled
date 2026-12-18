@@ -2,11 +2,23 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, resolve(__dirname, "."), "");
   const hassTarget = (env.VITE_HASS_URL ?? "").trim().replace(/\/+$/, "");
+  // Vite inlines every `import.meta.env.VITE_*` reference during a build, even inside `if (import.meta.env.DEV)`
+  // guards, so a `VITE_HASS_ACCESS_TOKEN` in `.env.local` would be baked into the committed `www/` bundle.
+  // Force the dev-only HA override keys to empty strings for builds; `vite` (serve) still gets them natively.
+  // Guarded by CI steps "Fail if a JWT/HA token is in the working tree" and "Fail if the build embedded a token".
+  const buildDefines =
+    command === "build"
+      ? {
+          "import.meta.env.VITE_HASS_URL": JSON.stringify(""),
+          "import.meta.env.VITE_HASS_ACCESS_TOKEN": JSON.stringify(""),
+        }
+      : {};
 
   return {
+    define: buildDefines,
     plugins: [react()],
     server: {
       /** Show Network URL in terminal; wall displays often hit the machine by LAN IP. */
