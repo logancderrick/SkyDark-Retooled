@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useId } from "react";
 import Modal from "../Common/Modal";
 import CloseIcon from "../Common/CloseIcon";
 import { PROFILE_COLORS } from "../../config/theme";
@@ -18,6 +18,7 @@ export default function AddProfileModal({ open, onClose, onAdd }: AddProfileModa
   const [name, setName] = useState("");
   const [color, setColor] = useState<string>(PROFILE_COLORS[0]);
   const [showAppMessage, setShowAppMessage] = useState(true);
+  const formId = useId();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,8 +31,23 @@ export default function AddProfileModal({ open, onClose, onAdd }: AddProfileModa
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Add Profile" variant="slideRight">
-      <form onSubmit={handleSubmit} className="flex flex-col h-full">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Add Profile"
+      variant="slideRight"
+      footer={
+        <button
+          type="submit"
+          form={formId}
+          disabled={!name.trim()}
+          className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Add
+        </button>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col h-full">
         <div className="space-y-6 flex-1">
           <div>
             <label className="block text-sm font-medium text-skydark-text mb-1.5">Name</label>
@@ -78,16 +94,6 @@ export default function AddProfileModal({ open, onClose, onAdd }: AddProfileModa
               </button>
             </div>
           )}
-        </div>
-
-        <div className="pt-6 pb-2 shrink-0">
-          <button
-            type="submit"
-            disabled={!name.trim()}
-            className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Add
-          </button>
         </div>
       </form>
     </Modal>

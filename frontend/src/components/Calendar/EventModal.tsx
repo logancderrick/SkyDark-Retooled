@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { format, parseISO } from "date-fns";
 import type { CalendarEvent } from "../../types/calendar";
 import type { FamilyMember } from "../../types/calendar";
@@ -51,6 +51,7 @@ export default function EventModal({
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const formId = useId();
 
   useEffect(() => {
     if (open && event) setMode("view");
@@ -156,6 +157,36 @@ export default function EventModal({
             </button>
           ) : undefined
         }
+        footer={
+          !isView ? (
+            <div className="space-y-2">
+              {event && onDelete && !isRemoteEvent && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete(event.id);
+                    onClose();
+                  }}
+                  className="w-full py-2.5 rounded-xl border border-red-200 text-red-600 font-medium text-sm hover:bg-red-50 transition-colors"
+                >
+                  Delete
+                </button>
+              )}
+              <button
+                type="submit"
+                form={formId}
+                className="btn-primary w-full"
+                disabled={
+                  creating
+                    ? (haCalendarEntityIds ?? []).length === 0
+                    : editingProfileEvent && familyMembers.length === 0
+                }
+              >
+                {event ? "Save" : "Add"}
+              </button>
+            </div>
+          ) : undefined
+        }
       >
         {isView ? (
           <div className="space-y-4">
@@ -207,7 +238,7 @@ export default function EventModal({
             )}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col h-full">
+          <form id={formId} onSubmit={handleSubmit} className="flex flex-col h-full">
             <div className="space-y-5 flex-1">
               <div>
                 <label htmlFor="event-title" className="block text-sm font-medium text-skydark-text mb-1.5">Title</label>
@@ -351,37 +382,12 @@ export default function EventModal({
                   placeholder="Description"
                 />
               </div>
-            </div>
 
-            <div className="pt-6 pb-2 shrink-0 space-y-2">
               {submitError && (
                 <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
                   {submitError}
                 </p>
               )}
-              {event && onDelete && !isRemoteEvent && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDelete(event.id);
-                    onClose();
-                  }}
-                  className="w-full py-2.5 rounded-xl border border-red-200 text-red-600 font-medium text-sm hover:bg-red-50 transition-colors"
-                >
-                  Delete
-                </button>
-              )}
-              <button
-                type="submit"
-                className="btn-primary w-full"
-                disabled={
-                  creating
-                    ? (haCalendarEntityIds ?? []).length === 0
-                    : editingProfileEvent && familyMembers.length === 0
-                }
-              >
-                {event ? "Save" : "Add"}
-              </button>
             </div>
           </form>
         )}
