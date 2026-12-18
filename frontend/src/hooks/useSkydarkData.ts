@@ -80,6 +80,7 @@ export function useSkydarkData(
   refetchLists: () => Promise<void>;
 } {
   const [data, setData] = useState<SkydarkDataState>(initialState);
+  const [retryTick, setRetryTick] = useState(0);
 
   const load = useCallback(
     async (conn: Connection, startDate?: string, endDate?: string) => {
@@ -207,6 +208,8 @@ export function useSkydarkData(
 
   // Auto-retry on error: clears stale connection and retries with exponential backoff.
   // Resets when error clears so subsequent failures start fresh.
+  // retryTick re-arms the timer when a retry fails with the same error message
+  // (without it the effect deps would not change and retries would stop).
   const retryCountRef = useRef(0);
   useEffect(() => {
     if (!data.error) {
@@ -218,10 +221,10 @@ export function useSkydarkData(
     const timer = setTimeout(() => {
       retryCountRef.current++;
       clearHAConnection();
-      void refetch();
+      void refetch().finally(() => setRetryTick((t) => t + 1));
     }, delay);
     return () => clearTimeout(timer);
-  }, [data.error, refetch]);
+  }, [data.error, refetch, retryTick]);
 
   useEffect(() => {
     if (isSkydarkDemo) {

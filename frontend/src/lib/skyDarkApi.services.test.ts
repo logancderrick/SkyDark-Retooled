@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Connection } from "home-assistant-js-websocket";
 import {
+  fetchTasks,
   saveWeatherBackgroundWS,
   serviceDeleteEvent,
   serviceSetListItemCompleted,
@@ -52,6 +53,20 @@ describe("SkyDark mutation API wrappers", () => {
     const msg = lastServiceCall(sendMessagePromise.mock.calls);
     expect(msg.service).toBe("set_list_item_completed");
     expect(msg.service_data).toEqual({ item_id: "i1", completed: true });
+  });
+
+  it("rejects WebSocket requests that hang past the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const sendMessagePromise = vi.fn(() => new Promise(() => {}));
+      // SAFETY: fetchTasks only calls connection.sendMessagePromise.
+      const conn = { sendMessagePromise } as unknown as Connection;
+      const assertion = expect(fetchTasks(conn)).rejects.toThrow("timed out");
+      await vi.advanceTimersByTimeAsync(20_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uploads weather background via WS and returns its URL", async () => {
