@@ -365,18 +365,24 @@ export default function ImprovedWeatherCard({
       className={`relative isolate overflow-hidden rounded-2xl border border-white/10 text-white shadow-skydark ${className}`}
       style={{ backgroundColor: "#0B1A33" }}
     >
-      {/* Img layer avoids blank CSS background repaints after lazy calendar remount in Chromium/WebKit. */}
-      <img
-        src={backgroundImageUrl || weatherCardBackgroundUrl}
-        alt=""
-        aria-hidden
-        decoding="async"
-        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[center_38%]"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-slate-950/50"
-      />
+      {/* Full-card photo background only in expanded/full mode. Compact mode keeps a plain
+          panel so the ONE photo on screen is the uncropped one on the right. */}
+      {showFull ? (
+        <>
+          {/* Img layer avoids blank CSS background repaints after lazy calendar remount in Chromium/WebKit. */}
+          <img
+            src={backgroundImageUrl || weatherCardBackgroundUrl}
+            alt=""
+            aria-hidden
+            decoding="async"
+            className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[center_38%]"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-slate-950/50"
+          />
+        </>
+      ) : null}
       {showFull ? (
       <div className="relative z-10 flex flex-col gap-2 p-3">
         {compact && (
@@ -441,9 +447,9 @@ export default function ImprovedWeatherCard({
         <SimpleForecastRow days={days} />
       </div>
       ) : (
-      <div className="relative z-10 flex h-[140px] items-stretch gap-3 p-3 xl:h-[170px]">
+      <div className="relative z-10 flex h-[130px] items-stretch xl:h-[180px]">
         {/* Left: current conditions + 7-day tiles spread across the free width */}
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3">
           <button
             type="button"
             data-compact
@@ -516,7 +522,7 @@ export default function ImprovedWeatherCard({
           type="button"
           onClick={() => setLightboxOpen(true)}
           aria-label="Open family photo full size"
-          className="h-full shrink-0 overflow-hidden rounded-xl bg-slate-950/40 ring-1 ring-white/10 transition-opacity hover:opacity-90"
+          className="h-full w-auto shrink-0 overflow-hidden rounded-r-2xl bg-slate-950/40 transition-opacity hover:opacity-90"
           style={{ aspectRatio: "1920 / 674" }}
         >
           <img
