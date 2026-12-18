@@ -1,5 +1,7 @@
 """Constants for Skydark Family Calendar integration."""
 
+from datetime import UTC, datetime
+
 DOMAIN = "skydark_calendar"
 
 # Panel
@@ -27,3 +29,19 @@ MEDIA_SOURCE_PREFIX = "media-source://media_source/local"
 # Sync intervals (seconds)
 GOOGLE_SYNC_INTERVAL = 900  # 15 minutes
 MICROSOFT_SYNC_INTERVAL = 900  # 15 minutes
+
+
+def parse_iso_utc(value: str | None) -> datetime | None:
+    """Parse an ISO 8601 timestamp; 'Z' and naive values are treated as UTC."""
+    if not value:
+        return None
+    value = value.strip()
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed
