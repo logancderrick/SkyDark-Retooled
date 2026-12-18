@@ -44,7 +44,7 @@ export default function ListCard({
 
   return (
     <div
-      className="w-full rounded-card overflow-hidden shadow-skydark flex flex-col min-h-[320px]"
+      className="w-full rounded-card overflow-hidden shadow-skydark flex flex-col"
       style={{ backgroundColor: `${color}30` }}
     >
       <div className="p-4 flex items-center justify-between gap-2">
@@ -56,7 +56,7 @@ export default function ListCard({
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <span
-            className="px-2 py-0.5 rounded-full text-white text-sm font-medium"
+            className="min-w-[2rem] px-3 py-1 text-center rounded-full text-white text-base font-semibold"
             style={{ backgroundColor: color }}
           >
             {items.length}
@@ -65,7 +65,7 @@ export default function ListCard({
             <button
               type="button"
               onClick={onDeleteList}
-              className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
+              className="p-2.5 rounded-lg text-red-500 hover:bg-red-50"
               aria-label="Delete list"
               title="Delete list"
             >
@@ -83,7 +83,7 @@ export default function ListCard({
           className="input-skydark"
         />
       </form>
-      <ul className="flex-1 overflow-auto p-4 pt-0 space-y-1">
+      <ul className="overflow-auto p-4 pt-0 space-y-1">
         {items.map((item) => (
           <ListItem
             key={item.id}

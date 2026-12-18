@@ -161,12 +161,14 @@ function conditionLabel(c: Condition | undefined): string {
   }
 }
 
-function shortDay(label: string, index: number): string {
-  if (label === "Today") {
-    const d = new Date();
-    return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()];
-  }
-  return label.slice(0, 3) || `D${index}`;
+/** Unambiguous label: Today / Tmrw, then weekday + date (so day 8 "Thu 24" != day 1 "Thu 17"). */
+function shortDay(_label: string, index: number): string {
+  if (index === 0) return "Today";
+  if (index === 1) return "Tmrw";
+  const d = new Date();
+  d.setDate(d.getDate() + index);
+  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()];
+  return `${wd} ${d.getDate()}`;
 }
 
 function formatTime(iso: string | undefined): string {

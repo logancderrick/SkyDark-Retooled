@@ -168,6 +168,7 @@ export default function RewardsView() {
         await skydark?.refetch();
       } catch (err) {
         showToast(err instanceof Error ? err.message : "Could not save reward.");
+        return; // keep the modal open so the input isn't lost
       }
     } else {
       setLocalRewards((prev) => [...prev, { ...data, id: `r${Date.now()}` }]);

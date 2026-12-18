@@ -2,7 +2,8 @@ import { addDays, format, formatISO, setHours, setMinutes, startOfWeek } from "d
 import type { SkydarkDataState } from "../hooks/useSkydarkData";
 import type { CalendarEvent } from "../types/calendar";
 import type { FamilyMember } from "../types/calendar";
-import type { SkydarkList, SkydarkListItem, SkydarkTask } from "../lib/skyDarkApi";
+import { publicLogoUrl, weatherCardBackgroundUrl } from "../lib/branding";
+import type { SkydarkList, SkydarkListItem, SkydarkPhoto, SkydarkTask } from "../lib/skyDarkApi";
 
 const CAL = {
   ahead: "calendar.logan_work_ahead",
@@ -156,6 +157,13 @@ const DEMO_TASKS: SkydarkTask[] = [
     points: 10,
     completed_date: new Date().toISOString().slice(0, 10),
   },
+];
+
+/** Bundled images so Photos / Sleep mode are reachable in demo (no HA media). */
+export const DEMO_PHOTOS: SkydarkPhoto[] = [
+  { id: "dp1", file_path: weatherCardBackgroundUrl, caption: "Demo sky" },
+  { id: "dp2", file_path: publicLogoUrl, caption: "Demo logo" },
+  { id: "dp3", file_path: weatherCardBackgroundUrl, caption: "Demo sky 2" },
 ];
 
 const DEMO_LISTS: SkydarkList[] = [

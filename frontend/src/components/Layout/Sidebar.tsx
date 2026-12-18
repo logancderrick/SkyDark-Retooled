@@ -36,9 +36,9 @@ export default function Sidebar() {
             key={path}
             to={path}
             className={({ isActive }) =>
-              `flex items-center justify-center w-12 h-12 rounded-full transition-colors ${
+              `flex items-center justify-center w-12 h-12 min-w-[44px] min-h-[44px] rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-skydark-accent ${
                 isActive
-                  ? "bg-[rgba(59,155,191,0.1)] text-skydark-accent"
+                  ? "bg-skydark-accent text-white shadow-md"
                   : "text-skydark-text-secondary hover:bg-skydark-surface-muted"
               }`
             }

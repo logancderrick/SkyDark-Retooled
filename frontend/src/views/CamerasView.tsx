@@ -203,8 +203,8 @@ export default function CamerasView() {
                       className="relative flex w-full items-center justify-center bg-gradient-to-b from-zinc-800 to-zinc-950 px-3 text-center"
                       style={{ aspectRatio: sharedAspectRatio }}
                     >
-                      <p className="text-xs leading-snug text-skydark-text-secondary opacity-80">
-                        Demo entity — live stream when connected to Home Assistant.
+                      <p className="rounded-full bg-black/60 px-3 py-1.5 text-xs sm:text-sm leading-snug text-white">
+                        Offline preview — live stream appears when connected to Home Assistant.
                       </p>
                     </div>
                   )}
