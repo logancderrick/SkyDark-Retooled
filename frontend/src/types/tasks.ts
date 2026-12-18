@@ -1,3 +1,5 @@
+import { formatLocalDate } from "../lib/calendarRange";
+
 /** Custom schedule type when frequency is "custom". */
 export type CustomScheduleType = "date" | "monthly" | "yearly" | "weekday_of_month";
 
@@ -47,12 +49,22 @@ function getWeekOfMonth(d: Date): number {
   return Math.min(occurrence, 4);
 }
 
+/** Parse a task due date using local-time semantics. Date-only "YYYY-MM-DD"
+ *  strings are read at local midnight so timezone offsets never shift the day. */
+function parseTaskDate(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  return new Date(value);
+}
+
 /** Returns true if the task is due on the given date (for custom recurrence checks). */
 function isCustomDueOnDate(task: Task, date: Date): boolean {
   const schedule = task.custom_schedule ?? (task.due_date ? "date" : undefined);
   if (!schedule || schedule === "date") {
     if (!task.due_date) return false;
-    const due = new Date(task.due_date);
+    const due = parseTaskDate(task.due_date);
     return due.getFullYear() === date.getFullYear() && due.getMonth() === date.getMonth() && due.getDate() === date.getDate();
   }
   if (schedule === "monthly" && task.custom_monthday != null) {
@@ -85,7 +97,7 @@ export function isDueToday(task: Task): boolean {
 /** Returns true if the task was due in the last 7 days and is not completed (late). */
 export function isLateInLastWeek(task: Task): boolean {
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = formatLocalDate(now);
   if (task.completed_date === todayStr) return false;
   if (task.frequency === "daily") return false;
   if (task.frequency === "weekly" && task.weekdays?.length) {
@@ -103,11 +115,11 @@ export function isLateInLastWeek(task: Task): boolean {
       if (isCustomDueOnDate(task, d)) return true;
     }
     if (task.due_date) {
-      const due = new Date(task.due_date);
-      const dueStr = due.toISOString().slice(0, 10);
+      const due = parseTaskDate(task.due_date);
+      const dueStr = formatLocalDate(due);
       const past = new Date(now);
       past.setDate(past.getDate() - 7);
-      if (dueStr >= past.toISOString().slice(0, 10) && dueStr < todayStr) return true;
+      if (dueStr >= formatLocalDate(past) && dueStr < todayStr) return true;
     }
     return false;
   }
@@ -129,7 +141,7 @@ export function formatCustomSchedule(task: Task): string {
   const schedule = task.custom_schedule ?? (task.due_date ? "date" : undefined);
   if (!schedule || schedule === "date") {
     if (task.due_date) {
-      const d = new Date(task.due_date);
+      const d = parseTaskDate(task.due_date);
       return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
     }
     return "—";

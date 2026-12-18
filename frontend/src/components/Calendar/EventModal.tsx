@@ -13,6 +13,13 @@ function toLocalDateTimeInput(date: Date) {
   return format(date, "yyyy-MM-dd'T'HH:mm");
 }
 
+/** Convert a datetime-local value to ISO, or null when empty/invalid. */
+function toIsoOrNull(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 interface EventModalProps {
   open: boolean;
   onClose: () => void;
@@ -49,6 +56,7 @@ export default function EventModal({
   const [selectedCalendarId, setSelectedCalendarId] = useState<string>("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open && event) setMode("view");
@@ -88,18 +96,32 @@ export default function EventModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const startIso = toIsoOrNull(startTime);
+    if (!startIso) {
+      setSubmitError("Please enter a valid start date and time.");
+      return;
+    }
+    let endIso: string | undefined;
+    if (endTime) {
+      const parsed = toIsoOrNull(endTime);
+      if (!parsed) {
+        setSubmitError("Please enter a valid end date and time.");
+        return;
+      }
+      endIso = parsed;
+    }
+    setSubmitError(null);
     const calId = selectedCalendarId.trim();
     onSave({
       ...(event?.id && { id: event.id }),
       title,
-      start_time: new Date(startTime).toISOString(),
-      end_time: endTime ? new Date(endTime).toISOString() : undefined,
+      start_time: startIso,
+      end_time: endIso,
       all_day: allDay,
       calendar_id: calId ? [calId] : undefined,
       description: description || undefined,
       location: location || undefined,
     });
-    onClose();
   };
 
   const isView = mode === "view";
@@ -194,8 +216,9 @@ export default function EventModal({
           <form onSubmit={handleSubmit} className="flex flex-col h-full">
             <div className="space-y-5 flex-1">
               <div>
-                <label className="block text-sm font-medium text-skydark-text mb-1.5">Title</label>
+                <label htmlFor="event-title" className="block text-sm font-medium text-skydark-text mb-1.5">Title</label>
                 <input
+                  id="event-title"
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -212,8 +235,9 @@ export default function EventModal({
 
               {allDay ? (
                 <div>
-                  <label className="block text-sm font-medium text-skydark-text mb-1">Date</label>
+                  <label htmlFor="event-date" className="block text-sm font-medium text-skydark-text mb-1">Date</label>
                   <input
+                    id="event-date"
                     type="date"
                     value={startTime.slice(0, 10)}
                     onChange={(e) => {
@@ -227,8 +251,9 @@ export default function EventModal({
               ) : (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-skydark-text mb-1">Starts</label>
+                    <label htmlFor="event-start" className="block text-sm font-medium text-skydark-text mb-1">Starts</label>
                     <input
+                      id="event-start"
                       type="datetime-local"
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
@@ -236,8 +261,9 @@ export default function EventModal({
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-skydark-text mb-1">Ends</label>
+                    <label htmlFor="event-end" className="block text-sm font-medium text-skydark-text mb-1">Ends</label>
                     <input
+                      id="event-end"
                       type="datetime-local"
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
@@ -250,7 +276,7 @@ export default function EventModal({
               <div>
                 {creating ? (
                   <>
-                    <label className="block text-sm font-medium text-skydark-text mb-1.5">Home Assistant calendar</label>
+                    <label htmlFor="event-ha-calendar" className="block text-sm font-medium text-skydark-text mb-1.5">Home Assistant calendar</label>
                     {(haCalendarEntityIds ?? []).length === 0 ? (
                       <p className="text-sm text-amber-900 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
                         Add at least one <span className="font-mono">calendar.*</span> entity under{" "}
@@ -259,6 +285,7 @@ export default function EventModal({
                       </p>
                     ) : (
                       <select
+                        id="event-ha-calendar"
                         value={selectedCalendarId}
                         onChange={(e) => setSelectedCalendarId(e.target.value)}
                         className="input-skydark w-full"
@@ -279,13 +306,14 @@ export default function EventModal({
                   </>
                 ) : editingProfileEvent ? (
                   <>
-                    <label className="block text-sm font-medium text-skydark-text mb-1.5">Family profile</label>
+                    <label htmlFor="event-family-profile" className="block text-sm font-medium text-skydark-text mb-1.5">Family profile</label>
                     {familyMembers.length === 0 ? (
                       <p className="text-sm text-skydark-text-secondary">
                         Add a family profile under Settings first.
                       </p>
                     ) : (
                       <select
+                        id="event-family-profile"
                         value={selectedCalendarId}
                         onChange={(e) => setSelectedCalendarId(e.target.value)}
                         className="input-skydark w-full"
@@ -308,8 +336,9 @@ export default function EventModal({
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-skydark-text mb-1">Location</label>
+                <label htmlFor="event-location" className="block text-sm font-medium text-skydark-text mb-1">Location</label>
                 <input
+                  id="event-location"
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
@@ -318,8 +347,9 @@ export default function EventModal({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-skydark-text mb-1">Description</label>
+                <label htmlFor="event-description" className="block text-sm font-medium text-skydark-text mb-1">Description</label>
                 <textarea
+                  id="event-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
@@ -330,6 +360,11 @@ export default function EventModal({
             </div>
 
             <div className="pt-6 pb-2 shrink-0 space-y-2">
+              {submitError && (
+                <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
+                  {submitError}
+                </p>
+              )}
               {event && onDelete && !isRemoteEvent && (
                 <button
                   type="button"

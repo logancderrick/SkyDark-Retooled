@@ -4,6 +4,7 @@ import Sidebar from "./Sidebar";
 import MobileNav from "./MobileNav";
 import Header from "./Header";
 import { useAppContext } from "../../contexts/AppContext";
+import { useSkydarkDataContext } from "../../contexts/SkydarkDataContext";
 import { isSkydarkDemo } from "../../lib/demoMode";
 import { useIdleDetection } from "../../hooks/useIdleDetection";
 
@@ -14,7 +15,15 @@ interface MainLayoutProps {
 export default function MainLayout({ children }: MainLayoutProps) {
   const { pathname } = useLocation();
   const { settings, isLocked, setIsLocked } = useAppContext();
+  const skydark = useSkydarkDataContext();
   const [isPortrait, setIsPortrait] = useState(false);
+  const [errorDismissed, setErrorDismissed] = useState(false);
+  const dataError = skydark?.data?.error ?? null;
+
+  useEffect(() => {
+    if (!dataError) setErrorDismissed(false);
+  }, [dataError]);
+
   const { isIdle } = useIdleDetection(
     settings.autoRelockMinutes,
     !!(settings.lockEnabled && !isLocked && settings.autoRelockEnabled)
@@ -70,6 +79,29 @@ export default function MainLayout({ children }: MainLayoutProps) {
         <div className="shrink-0">
           <Header />
         </div>
+        {dataError && !errorDismissed && (
+          <div
+            role="alert"
+            className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 flex items-center justify-center gap-3"
+          >
+            <span className="min-w-0 truncate">SkyDark data is unavailable: {dataError}</span>
+            <button
+              type="button"
+              onClick={() => void skydark?.refetch()}
+              className="shrink-0 font-medium underline hover:text-red-900"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setErrorDismissed(true)}
+              className="shrink-0 text-red-700 underline hover:text-red-900"
+              aria-label="Dismiss error"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {isSkydarkDemo && (
           <div
             role="status"

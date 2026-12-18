@@ -8,6 +8,7 @@ import { TASK_CATEGORIES, TASK_FREQUENCIES, WEEKDAY_LABELS, MONTH_LABELS } from 
 import { useAppContext } from "../../contexts/AppContext";
 import Modal from "../Common/Modal";
 import Toggle from "../Common/Toggle";
+import { formatLocalDate } from "../../lib/calendarRange";
 
 /** True when the task repeats on a schedule; false = one-time task with a due date only. */
 function taskIsRepeating(t: Task | null | undefined): boolean {
@@ -85,7 +86,7 @@ export default function TaskModal({
       setRepeats(true);
       const today = new Date().getDay();
       setWeekdays([today]);
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = formatLocalDate(new Date());
       setCustomDueDate(todayStr);
       setCustomSchedule("date");
       setCustomMonthday(new Date().getDate());
@@ -116,7 +117,7 @@ export default function TaskModal({
     }
     setRepeats(next);
     if (!next) {
-      setCustomDueDate((d) => d || new Date().toISOString().slice(0, 10));
+      setCustomDueDate((d) => d || formatLocalDate(new Date()));
     }
   };
 
@@ -130,7 +131,7 @@ export default function TaskModal({
         category: category || undefined,
         frequency: "custom",
         custom_schedule: "date",
-        due_date: customDueDate ? `${customDueDate}T23:59:59.000Z` : undefined,
+        due_date: customDueDate || undefined,
         weekdays: undefined,
         custom_monthday: undefined,
         custom_month: undefined,
@@ -139,7 +140,6 @@ export default function TaskModal({
         icon: emoji || undefined,
         points,
       });
-      onClose();
       return;
     }
 
@@ -153,7 +153,7 @@ export default function TaskModal({
       ...(frequency !== "weekly" && { weekdays: undefined }),
       ...(frequency === "custom" && {
         custom_schedule: customSchedule,
-        ...(customSchedule === "date" && customDueDate && { due_date: `${customDueDate}T23:59:59.000Z` }),
+        ...(customSchedule === "date" && customDueDate && { due_date: customDueDate }),
         ...(customSchedule !== "date" && { due_date: undefined }),
         ...(customSchedule === "monthly" && { custom_monthday: customMonthday, custom_month: undefined, custom_weekday: undefined, custom_week_of_month: undefined }),
         ...(customSchedule === "yearly" && { custom_monthday: customMonthday, custom_month: customMonth, custom_weekday: undefined, custom_week_of_month: undefined }),
@@ -170,7 +170,6 @@ export default function TaskModal({
       icon: emoji || undefined,
       points,
     });
-    onClose();
   };
 
   return (
@@ -503,7 +502,6 @@ export default function TaskModal({
               type="button"
               onClick={() => {
                 onDelete(task.id);
-                onClose();
               }}
               className="w-full py-2.5 rounded-xl border border-red-200 text-red-600 font-medium text-sm hover:bg-red-50 transition-colors"
             >

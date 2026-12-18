@@ -10,6 +10,7 @@ import { usePinGate } from "../hooks/usePinGate";
 import { serviceCompleteTask, serviceUncompleteTask, serviceAddTask, serviceUpdateTask, serviceDeleteTask } from "../lib/skyDarkApi";
 import { isSkydarkDemo } from "../lib/demoMode";
 import { useToast } from "../contexts/ToastContext";
+import { formatLocalDate } from "../lib/calendarRange";
 import type { Task } from "../types/tasks";
 import { isDueToday, isLateInLastWeek, formatWeekdays, formatCustomSchedule } from "../types/tasks";
 
@@ -19,9 +20,9 @@ type ViewFilterId = "all" | "daily" | "weekly" | "custom";
 const MOCK_TASKS: Task[] = [
   { id: "t1", title: "Load dishwasher", assignee_id: "1", frequency: "daily", category: "chores", points: 5 },
   { id: "t2", title: "Litter Box", assignee_id: "1", frequency: "daily", points: 3 },
-  { id: "t3", title: "Put away laundry", assignee_id: "2", frequency: "daily", points: 10, completed_date: new Date().toISOString().slice(0, 10) },
+  { id: "t3", title: "Put away laundry", assignee_id: "2", frequency: "daily", points: 10, completed_date: formatLocalDate(new Date()) },
 ];
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => formatLocalDate(new Date());
 
 function skydarkTasksToTasks(rows: { id: string; title: string; assignee_id: string; category?: string | null; frequency?: string | null; icon?: string | null; points?: number; completed_date?: string | null; due_date?: string | null; weekdays?: number[] | null }[]): Task[] {
   return rows.map((t) => ({
@@ -135,6 +136,8 @@ export default function TasksView() {
         await skydark?.refetch();
       } catch (err) {
         console.error("[SkyDark] Failed to delete task:", err);
+        showToast(err instanceof Error ? err.message : "Could not delete chore.");
+        return;
       }
     } else {
       setLocalTasks((prev) => prev.filter((t) => t.id !== taskId));
@@ -177,6 +180,8 @@ export default function TasksView() {
         await skydark?.refetch();
       } catch (err) {
         console.error("[SkyDark] Failed to save task:", err);
+        showToast(err instanceof Error ? err.message : "Could not save chore.");
+        return;
       }
     } else if (!conn) {
       if (data.id) {
