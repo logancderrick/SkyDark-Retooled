@@ -118,6 +118,12 @@ export default function CalendarView() {
     const targetHa =
       typeof primaryCal === "string" && primaryCal.startsWith("calendar.") ? primaryCal : null;
 
+    const closeModal = () => {
+      setEventModalOpen(false);
+      setSelectedEvent(null);
+      setDefaultEventStartDate(null);
+    };
+
     if (isAdd && hasRequired && targetHa) {
       const title = data.title as string;
       const startTime = data.start_time as string;
@@ -132,14 +138,14 @@ export default function CalendarView() {
             location: data.location,
           });
           await skydark?.refetchEvents(visibleRange.start, visibleRange.end);
+          closeModal();
         } catch (err) {
           console.error("[SkyDark] Failed to create event on Home Assistant calendar:", err);
           showToast("Could not create event on the Home Assistant calendar.");
         }
+      } else {
+        closeModal();
       }
-      setEventModalOpen(false);
-      setSelectedEvent(null);
-      setDefaultEventStartDate(null);
       return;
     }
 
@@ -174,20 +180,10 @@ export default function CalendarView() {
               console.error("[SkyDark] Failed to push event to HA calendar:", pushErr);
             }
           }
+          closeModal();
         } catch (err) {
           console.error("[SkyDark] Failed to add event:", err);
           showToast(err instanceof Error ? err.message : "Could not save event.");
-          const newEvent: CalendarEvent = {
-            id: String(Date.now()),
-            title,
-            start_time: startTime,
-            end_time: data.end_time,
-            all_day: data.all_day,
-            description: data.description,
-            location: data.location,
-            calendar_id: data.calendar_id,
-          };
-          setLocalOverrides((prev) => ({ ...prev, events: [...prev.events, newEvent] }));
         }
       } else {
         const newEvent: CalendarEvent = {
@@ -201,8 +197,12 @@ export default function CalendarView() {
           calendar_id: data.calendar_id,
         };
         setLocalOverrides((prev) => ({ ...prev, events: [...prev.events, newEvent] }));
+        closeModal();
       }
-    } else if (data.id) {
+      return;
+    }
+
+    if (data.id) {
       const existing = serverEvents.find((e) => e.id === data.id);
       const isRemote = Boolean(existing?.external_source);
       setLocalOverrides((prev) => ({
@@ -225,12 +225,11 @@ export default function CalendarView() {
             events: prev.events.filter((e) => e.id !== data.id),
           }));
           showToast(err instanceof Error ? err.message : "Could not save event changes.");
+          return;
         }
       }
+      closeModal();
     }
-    setEventModalOpen(false);
-    setSelectedEvent(null);
-    setDefaultEventStartDate(null);
   };
 
   const handleDeleteEvent = (eventId: string) => {

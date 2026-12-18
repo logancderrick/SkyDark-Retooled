@@ -12,6 +12,13 @@ export interface EventUpdatePayload {
   calendar_ids?: string[];
 }
 
+/** Convert a datetime string to ISO, or null when empty/invalid. */
+export function toIsoOrNull(value: string | undefined | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 /**
  * Build the update_event service payload from an EventModal save.
  * Always sends end_time (null when cleared) and empty description/location
@@ -24,9 +31,10 @@ export function buildEventUpdatePayload(
   const payload: EventUpdatePayload = { event_id: eventId };
   if (data.title !== undefined) payload.title = data.title;
   if (data.start_time !== undefined) {
-    payload.start_time = new Date(data.start_time).toISOString();
+    const startIso = toIsoOrNull(data.start_time);
+    if (startIso) payload.start_time = startIso;
   }
-  payload.end_time = data.end_time ? new Date(data.end_time).toISOString() : null;
+  payload.end_time = toIsoOrNull(data.end_time);
   if (data.all_day !== undefined) payload.all_day = data.all_day;
   if ("description" in data) payload.description = data.description ?? "";
   if ("location" in data) payload.location = data.location ?? "";

@@ -88,8 +88,8 @@ export default function ListsView() {
       try {
         await serviceAddListItem(conn, { list_id: listId, content });
         await skydark?.refetchLists();
-      } catch {
-        // leave as-is
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not add item.");
       }
       return;
     }

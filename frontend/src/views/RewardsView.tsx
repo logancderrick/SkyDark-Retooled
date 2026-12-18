@@ -6,6 +6,7 @@ import RewardModal from "../components/Common/RewardModal";
 import FloatingActionButton from "../components/Common/FloatingActionButton";
 import { serviceRedeemReward, serviceAddReward, deleteReward } from "../lib/skyDarkApi";
 import type { Reward } from "../types/rewards";
+import { useToast } from "../contexts/ToastContext";
 
 const STORAGE_REWARDS = "skydark_rewards";
 const STORAGE_POINTS = "skydark_rewards_points";
@@ -47,6 +48,7 @@ function loadPoints(): Record<string, number> {
 export default function RewardsView() {
   const skydark = useSkydarkDataContext();
   const { familyMembers, verifyPin, isFeatureLocked } = useAppContext();
+  const { showToast } = useToast();
   const [localRewards, setLocalRewards] = useState<Reward[]>(loadRewards);
   const [localPoints, setLocalPoints] = useState<Record<string, number>>(loadPoints);
   const [showRedeemPin, setShowRedeemPin] = useState(false);
@@ -85,8 +87,8 @@ export default function RewardsView() {
       try {
         await serviceRedeemReward(conn, { member_id: memberId, reward_id: rewardId });
         await skydark?.refetch();
-      } catch {
-        // leave as-is
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not redeem reward.");
       }
       return;
     }
@@ -120,6 +122,7 @@ export default function RewardsView() {
         await skydark?.refetch();
       } catch (err) {
         console.error("[SkyDark] Failed to delete reward:", err);
+        showToast(err instanceof Error ? err.message : "Could not delete reward.");
       }
     } else {
       setLocalRewards((prev) => prev.filter((r) => r.id !== rewardId));
@@ -163,8 +166,8 @@ export default function RewardsView() {
           points_required: data.points,
         });
         await skydark?.refetch();
-      } catch {
-        // leave as-is
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not save reward.");
       }
     } else {
       setLocalRewards((prev) => [...prev, { ...data, id: `r${Date.now()}` }]);
