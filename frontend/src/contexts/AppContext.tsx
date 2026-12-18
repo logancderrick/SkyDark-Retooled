@@ -277,6 +277,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isLocked, setIsLockedState] = useState(false);
   const didMigrateLegacyLocalRef = useRef(false);
   const lastSavedSettingsRef = useRef<string>("");
+  // True only once settings have been seeded from HA/demo data. The debounced save effect must
+  // not run before this: an early save would write DEFAULT_SETTINGS over the server-side blob.
+  const settingsSeededRef = useRef(false);
 
   // Seed shared state from HA-backed WebSocket data (or demo sample data when VITE_SKYDARK_DEMO is set).
   // useLayoutEffect so the first painted shell after AppBootstrapGate opens already reflects HA settings/members.
@@ -308,8 +311,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...fromServer,
         themePreference: storedTheme ?? fromServer.themePreference ?? DEFAULT_SETTINGS.themePreference,
       });
-      lastSavedSettingsRef.current = JSON.stringify(seeded);
-      setSettingsState(seeded);
+      const serialized = JSON.stringify(seeded);
+      // Keep the save guard in sync with the seeded value so a debounced save does not fire
+      // with stale defaults immediately after seeding.
+      lastSavedSettingsRef.current = serialized;
+      settingsSeededRef.current = true;
+      // Avoid re-seeding churn: only replace state when the normalized seed actually changed.
+      setSettingsState((prev) => (JSON.stringify(prev) === serialized ? prev : seeded));
     }
   }, [skydark?.data?.connection, skydark?.data?.familyMembers, skydark?.data?.appSettings, skydark?.data?.config]);
 
@@ -453,6 +461,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Persist settings with a debounce so typing in inputs does not fire one
   // WebSocket save per keystroke. Skips writes when nothing changed.
   useEffect(() => {
+    // Never persist until settings have been seeded from HA/demo data. An early save would
+    // send DEFAULT_SETTINGS and wipe the server-side family name, PIN, locks, and calendars.
+    if (!settingsSeededRef.current) return;
     const conn = skydark?.data?.connection;
     if (!conn) return;
     const serialized = JSON.stringify(settings);
