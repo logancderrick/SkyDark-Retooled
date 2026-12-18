@@ -1,6 +1,6 @@
 # Customizing the Weather Card Background
 
-You can now upload a custom background image for the weather card directly from the SkyDark Settings tab. No source code editing required!
+You can upload a custom background image for the weather card directly from the SkyDark Settings tab. No source code editing required.
 
 ---
 
@@ -8,13 +8,13 @@ You can now upload a custom background image for the weather card directly from 
 
 ### Step 1: Open Settings
 - Click the **Settings** icon in SkyDark
-- Navigate to **Display** tab
+- Navigate to the **Display** tab
 
 ### Step 2: Upload Your Image
 - Find the **Weather Card** section
 - Click **Choose Image**
-- Select a PNG or JPG file from your computer (max 5MB)
-- Preview appears immediately
+- Select a PNG or JPG file from your computer
+- A preview appears immediately
 
 ### Step 3: Done!
 - The image is saved automatically
@@ -26,9 +26,9 @@ You can now upload a custom background image for the weather card directly from 
 ## Requirements
 
 - **Format:** PNG or JPG
-- **Size:** Maximum 5MB
+- **Size:** Images are compressed in the browser (downsized to a max dimension of 2048 px); the Home Assistant server caps the decoded image at 15 MB
 - **Dimensions:** Recommended landscape (e.g., 1920x1080, 1280x720)
-- **Best practices:** 
+- **Best practices:**
   - High resolution (for crisp display on large screens)
   - Light text friendly (weather text is white with dark shadow)
   - Consider contrast with white text
@@ -64,34 +64,9 @@ Weather text is white with a dark shadow. Make sure:
 - Dark to medium tones work best
 
 ### File Size
-- Keep under 5MB for fast loading
+- Large files are compressed in the browser before upload
 - Use JPG compression for photos (lossy, smaller files)
 - Use PNG for graphics or when you need transparency
-
----
-
-## Example Use Cases
-
-### Scenario 1: Weather-Themed Background
-```
-Upload a beautiful sky photo
-→ Match the weather theme
-→ Updates naturally with seasons
-```
-
-### Scenario 2: Family or Household Branding
-```
-Upload your family logo or household photo
-→ Personalize for your home
-→ Makes it feel special
-```
-
-### Scenario 3: Color-Coordinated Dashboard
-```
-Upload a background that matches your home colors
-→ Complements your interior design
-→ Cohesive dashboard aesthetic
-```
 
 ---
 
@@ -106,16 +81,16 @@ To go back to the default:
 
 ## Storage & Persistence
 
-- **Storage:** Custom image is saved in your app settings
-- **Persistence:** Survives app updates and page reloads
-- **Local only:** Image is stored locally in your browser (not synced to cloud)
+- **Storage:** The image is stored in Home Assistant media under `Calendar Images`
+- **Settings:** Only the media URL is saved in app settings (via the `skydark_calendar/save_weather_background` WebSocket command)
+- **Persistence:** Survives app updates and page reloads; it is stored server-side, not in the browser
 
 ---
 
 ## Troubleshooting
 
 ### Image Not Showing
-- Check file format (PNG or JPG only)
+- Check file format (PNG or JPG)
 - Try a different image file
 - Refresh the page to force reload
 - Check browser console (F12 → Console) for errors
@@ -125,60 +100,37 @@ To go back to the default:
 - Check that image dimensions match your display
 - JPG compression may affect quality — try PNG
 
-### File Size Error
-- Image exceeds 5MB limit
+### Image Rejected or Too Large
+- The Home Assistant server caps decoded images at 15 MB
 - Reduce dimensions or compression
 - Use JPG format (usually smaller than PNG)
 
 ### Image Changed Back to Default
-- Browser storage was cleared
-- You were signed out of Home Assistant
-- Try uploading again
-
----
-
-## Before & After
-
-### Default Background
-The weather card comes with a professional sky gradient background designed to work with all themes.
-
-### Custom Background
-Upload any image to make it uniquely yours — matches your style, home aesthetic, or family photos.
-
----
-
-## For Forkers
-
-When your friend forks this repo and installs SkyDark:
-
-1. **Default background** is available out of the box
-2. **They can customize it anytime** via Settings → Display → Weather Card
-3. **No source code editing needed** (unlike before!)
-4. **Custom image persists** across updates
-
-The weather card background is now fully user-configurable. ✨
+- Confirm the image still exists in HA media (`Media → My Media → Calendar Images`)
+- Re-upload the image if it was removed
 
 ---
 
 ## Technical Details
 
 ### Storage Location
-- **Frontend:** Browser `localStorage` (embedded in app settings)
-- **Backend:** Saved with app settings in Home Assistant database
-- **Format:** Stored as data URL (base64 encoded)
+- **Backend:** Image file saved in Home Assistant media (`Calendar Images`)
+- **Settings:** Media URL saved in app settings via the `skydark_calendar/save_weather_background` WebSocket command (handled by `photo_media.py`)
+- **Format:** The browser compresses the image before upload; the server stores the decoded file
 
 ### How It Works
-1. User uploads image via file input
-2. Image is converted to data URL (base64)
-3. Saved in `AppSettings.weatherBackgroundImageUrl`
-4. `ImprovedWeatherCard` component uses it if available
-5. Falls back to default if not set
+1. User uploads an image via the file input
+2. The browser compresses/resizes the image (max dimension 2048 px)
+3. The panel sends a `skydark_calendar/save_weather_background` WebSocket command with the image data
+4. `photo_media.py` writes the image to HA media (`Calendar Images`) and returns its URL
+5. The URL is saved in app settings; `ImprovedWeatherCard` uses it if available
+6. Falls back to the default if not set
 
 ### Performance
 - **Lazy loaded:** Only downloaded when needed
 - **Cached:** Browser caches the image
 - **Responsive:** Scales appropriately for mobile/tablet/desktop
-- **Optional:** Zero impact if not using custom image
+- **Optional:** Zero impact if not using a custom image
 
 ---
 

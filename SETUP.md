@@ -7,7 +7,8 @@ This guide helps you fork this repo and set it up for your own Home Assistant in
 ## Prerequisites
 
 - **Home Assistant** running locally or on a public domain
-- **Node.js 18+** (for local frontend development)
+- **Node.js 20+** (for local frontend development; CI uses Node 20)
+- **Python 3.11+** (for backend development and tests)
 - **Git**
 
 ---
@@ -151,11 +152,13 @@ These are set in [const.py](custom_components/skydark_calendar/const.py). Edit t
 
 ### Custom Weather Background
 
-SkyDark supports custom background images for the weather card:
+Customize the weather card background directly in the app — no source edits or rebuild needed:
 
-1. Add a PNG or JPG to `frontend/public/` (no spaces in filename)
-2. Reference it in [frontend/src/components/ImprovedWeatherCard.tsx](frontend/src/components/ImprovedWeatherCard.tsx)
-3. Rebuild: `npm run build`
+1. Open the SkyDark panel → **Settings** → **Display** → **Weather Card**
+2. Upload a PNG or JPG image (compressed in the browser; the server caps decoded images at 15 MB)
+3. The image is stored in Home Assistant media (`Calendar Images`) and only its URL is saved in app settings
+
+See [WEATHER_CARD_BACKGROUND.md](WEATHER_CARD_BACKGROUND.md) for tips and recommended sizes.
 
 ---
 

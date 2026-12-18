@@ -5,12 +5,16 @@ frontend/dist/
 frontend/*.tsbuildinfo
 frontend/.tsc-node/
 frontend/*.d.ts
+frontend/coverage/
 
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.pytest_cache/
+.ruff_cache/
+.venv/
 .env
 .env.local
 .env.*.local
@@ -26,6 +30,8 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+*.log
 
 # Local config (do not commit HA config or secrets)
 config/

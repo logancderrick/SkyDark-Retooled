@@ -99,6 +99,8 @@ Changing data or HA behavior: work in `custom_components/skydark_calendar/` (dat
 | `npm run test` | `frontend/` | Run Vitest tests |
 | `npm run test:watch` | `frontend/` | Vitest watch mode |
 
+You can run the same commands from the repo root — the root `package.json` proxies to `frontend/` (e.g. `npm run build`, `npm test`, `npm run dev:demo`).
+
 ---
 
 ## Making a change and testing

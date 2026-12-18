@@ -29,7 +29,7 @@ The HACS Action fails if the repo has no **description** or **topics**. Do this 
    - `.github/workflows/hacs.yaml`
    - `.github/workflows/hassfest.yaml`
    - `custom_components/skydark_calendar/brand/icon.png`
-   - `info.md` (at repository root — used as the HACS store description)
+   - `info.md` (at repository root — kept minimal; `hacs.json` has `render_readme: true`, so HACS renders the README as the store description instead)
 
 2. On GitHub: **Actions** tab → confirm both workflows run and pass:
    - **HACS Action**
@@ -53,7 +53,7 @@ Only full **releases** count for HACS, not tags alone.
 1. Fork **https://github.com/hacs/default**.
 2. Clone your fork and create a **new branch from `master`** (e.g. `add-skydark`).
 3. Open the **`integration`** file (root of the repo). It is a JSON array of `"owner/repo"` strings, sorted **alphabetically**.
-4. Add: `"HunterJacobs/SkyDark"` in the correct alphabetical position (under the `"H"` entries).
+4. Add: `"logancderrick/SkyDark-Retooled"` in the correct alphabetical position (under the `"L"` entries).
 5. Commit, push the branch, and open a **Pull Request** to `hacs/default` `master`.
 6. Fill out the PR template (owner, repo, category: Integration, etc.).
 7. Wait for all automated checks to pass and for HACS maintainer review (review can take a long time).

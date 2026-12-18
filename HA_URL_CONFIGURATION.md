@@ -27,7 +27,7 @@ If you want to use a different HA instance than the one currently serving SkyDar
 
 ## Use Cases
 
-### Your Household (ha.phishhost.com)
+### Your Household (ha.example.com)
 - Install SkyDark in your HA
 - Leave the URL field blank (default to current origin)
 - Done!
@@ -53,8 +53,7 @@ If you want to use a different HA instance than the one currently serving SkyDar
 ## Technical Details
 
 ### Storage
-- Custom URL is stored in browser `localStorage` under key `skyDarkCustomHassUrl`
-- Also saved in app settings (backend) for persistence
+- Custom URL is stored in browser `localStorage` under key `skyDarkCustomHassUrl` (local to that browser only — it is not saved to the backend)
 - Survives page reloads until explicitly cleared
 
 ### Validation
@@ -137,9 +136,9 @@ The custom URL is stored locally in **localStorage**, so it survives across upda
 
 ### Scenario 1: Your Setup
 ```
-• HA running at: https://ha.phishhost.com
+• HA running at: https://ha.example.com
 • SkyDark installed in that HA
-• Access SkyDark at: https://ha.phishhost.com/skydark
+• Access SkyDark at: https://ha.example.com/skydark
 → Custom URL field: Leave blank (auto-detects)
 ```
 
