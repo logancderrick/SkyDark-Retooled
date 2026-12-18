@@ -172,6 +172,20 @@ def _local_today() -> str:
     return datetime.now().astimezone().date().isoformat()
 
 
+def _completion_date(completed_date: str | datetime | None) -> str:
+    """Normalize a completion date to an ISO 'YYYY-MM-DD' string.
+
+    Home Assistant callers pass their configured-local date explicitly
+    (``dt_util.now().date().isoformat()``); direct DB callers that omit it get
+    the host-local date as a pure stdlib fallback.
+    """
+    if not completed_date:
+        return _local_today()
+    if isinstance(completed_date, datetime):
+        return completed_date.date().isoformat()
+    return str(completed_date)[:10]
+
+
 def _row_to_dict(cursor: sqlite3.Cursor, row: tuple) -> dict[str, Any]:
     return {cursor.description[i][0]: row[i] for i in range(len(row))}
 
@@ -560,6 +574,12 @@ class SkydarkDatabase:
         include_completed: bool = True,
         include_undated: bool = False,
     ) -> list[dict]:
+        """Return tasks, optionally filtered by assignee, due date or completion.
+
+        When ``due_date`` is given, undated tasks are intentionally excluded by
+        default so they are not counted as "due today"; pass
+        ``include_undated=True`` to also include tasks with no due date.
+        """
         with self._connection() as conn:
             q = "SELECT * FROM tasks WHERE 1=1"
             params: list[Any] = []
@@ -649,8 +669,8 @@ class SkydarkDatabase:
             row = cur.fetchone()
             return dict(row) if row else None
 
-    def complete_task(self, task_id: str, completed_date: datetime | None = None) -> None:
-        d = completed_date.date().isoformat() if completed_date else _local_today()
+    def complete_task(self, task_id: str, completed_date: str | datetime | None = None) -> None:
+        d = _completion_date(completed_date)
         with self._connection() as conn:
             conn.execute(
                 "UPDATE tasks SET completed_date = ? WHERE id = ?",
@@ -660,7 +680,7 @@ class SkydarkDatabase:
     def complete_task_and_award_points(
         self,
         task_id: str,
-        completed_date: datetime | None = None,
+        completed_date: str | datetime | None = None,
         points: int = 0,
     ) -> None:
         """Mark task complete and award points to assignee in one transaction.
@@ -669,7 +689,7 @@ class SkydarkDatabase:
         task on the same day does not insert duplicate points rows (which would
         let repeated checkbox taps farm points).
         """
-        d = completed_date.date().isoformat() if completed_date else _local_today()
+        d = _completion_date(completed_date)
         with self._connection() as conn:
             cur = conn.execute(
                 "SELECT assignee_id, completed_date FROM tasks WHERE id = ?", (task_id,)

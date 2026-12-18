@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, parse_iso_utc
+from .const import DOMAIN, parse_iso_utc, start_time_sort_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -152,7 +152,7 @@ class SkydarkUpcomingEventsSensor(SkydarkBaseSensor):
                 and start >= now
             ]
             if upcoming:
-                upcoming.sort(key=lambda e: e.get("start_time", ""))
+                upcoming.sort(key=start_time_sort_key)
                 self._attr_native_value = upcoming[0].get("title")
             else:
                 self._attr_native_value = None

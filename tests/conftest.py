@@ -50,6 +50,7 @@ _install_stubs()
 
 database = sys.modules[f"{PKG_NAME}.database"]
 photo_media = sys.modules[f"{PKG_NAME}.photo_media"]
+const = sys.modules[f"{PKG_NAME}.const"]
 
 
 @pytest.fixture()

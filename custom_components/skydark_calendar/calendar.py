@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, parse_iso_utc
+from .const import DOMAIN, parse_iso_utc, start_time_sort_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ class SkydarkCalendarEntity(CalendarEntity):
                 and start >= now
             ]
             if upcoming:
-                upcoming.sort(key=lambda e: e.get("start_time", ""))
+                upcoming.sort(key=start_time_sort_key)
                 row = upcoming[0]
                 self._cached_event = self._row_to_calendar_event(row)
             else:

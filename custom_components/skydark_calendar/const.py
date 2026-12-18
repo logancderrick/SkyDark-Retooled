@@ -45,3 +45,15 @@ def parse_iso_utc(value: str | None) -> datetime | None:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
     return parsed
+
+
+def start_time_sort_key(event: dict) -> datetime:
+    """Sort key for calendar event dicts.
+
+    Parses the ISO ``start_time`` as UTC so mixed offsets (e.g. '+02:00', 'Z',
+    naive) order chronologically. Missing or unparseable start times sort last.
+    """
+    start = parse_iso_utc(event.get("start_time"))
+    if start is None:
+        return datetime.max.replace(tzinfo=UTC)
+    return start
