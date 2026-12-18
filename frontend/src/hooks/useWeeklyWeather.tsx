@@ -19,8 +19,16 @@ import {
   type SkydarkDemoWeatherToken,
 } from "../lib/demoMode";
 
+function ymd(d: Date): string {
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
 export interface WeeklyDay {
   dayLabel: string;
+  /** Local forecast date (YYYY-MM-DD) when known. */
+  date?: string;
   tempMin: number;
   tempMax: number;
   /** Probability of precipitation 0–100 (max for the day). */
@@ -150,6 +158,7 @@ function buildMockWeeklyForecast(): WeeklyDay[] {
     sunset.setHours(19, 18, 0, 0);
     return {
       dayLabel: isToday ? "Today" : dayNames[dayOfWeek],
+      date: ymd(d),
       tempMin: 38 + (i % 5) * 2,
       tempMax: 58 + (i % 4) * 3,
       precipitation: [0, 10, 30, 60, 0, 20, 5, 25, 8][i],
@@ -308,6 +317,7 @@ function forecastFromOpenMeteo(payload: {
     const isToday = i === 0;
     weekly.push({
       dayLabel: isToday ? "Today" : dayNames[date.getDay()],
+      date: ymd(date),
       tempMin: Math.round(minTemps[i] ?? 0),
       tempMax: Math.round(maxTemps[i] ?? 0),
       precipitation: Math.round(precipProb[i] ?? 0),
@@ -523,6 +533,7 @@ export function mapHaWeather(
     const windBearing = asNumber(item.wind_bearing);
     return {
       dayLabel: i === 0 ? "Today" : dayNames[date.getDay()],
+      date: ymd(date),
       tempMin: Math.round(toFahrenheit(tempMinRaw ?? tempMaxRaw ?? 0, tempUnit)),
       tempMax: Math.round(toFahrenheit(tempMaxRaw ?? tempMinRaw ?? 0, tempUnit)),
       precipitation: Math.round(asNumber(item.precipitation_probability) ?? 0),

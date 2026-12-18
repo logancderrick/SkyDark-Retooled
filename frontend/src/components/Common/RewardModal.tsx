@@ -16,18 +16,25 @@ export default function RewardModal({
 }: RewardModalProps) {
   const [name, setName] = useState("");
   const [points, setPoints] = useState(0);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
       setName("");
       setPoints(0);
+      setSaving(false);
     }
   }, [open]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    void onSave({ name: name.trim(), points: Math.max(0, points) });
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onSave({ name: name.trim(), points: Math.max(0, points) });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -56,9 +63,10 @@ export default function RewardModal({
         </div>
         <button
           type="submit"
-          className="btn-primary w-full"
+          disabled={saving}
+          className="btn-primary w-full disabled:opacity-60"
         >
-          Add
+          {saving ? "Adding…" : "Add"}
         </button>
       </form>
     </Modal>

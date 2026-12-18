@@ -28,7 +28,7 @@ export default function Sidebar() {
       aria-label="Main navigation"
     >
       <div className="mb-4 flex items-center justify-center w-12 h-12" aria-hidden>
-        <img src={publicLogoUrl} alt="" className="max-w-full max-h-full object-contain" width={48} height={48} />
+        <img src={publicLogoUrl} alt="" className="max-w-full max-h-full object-contain rounded-xl dark:brightness-90 dark:ring-1 dark:ring-white/10" width={48} height={48} />
       </div>
       <nav className="flex flex-col items-center gap-1 w-full" aria-label="Main">
         {navItems.map(({ path, label, Icon }) => (

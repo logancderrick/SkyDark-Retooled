@@ -48,7 +48,7 @@ export default function SettingsSidebar({ activeId, onSelect }: SettingsSidebarP
               type="button"
               onClick={() => onSelect(id)}
               className={`
-                flex items-center gap-3 w-full rounded-lg min-h-[44px] py-2.5 pl-3 pr-3 text-left text-sm font-medium transition-colors justify-start
+                flex items-center gap-3 w-full rounded-lg min-h-[44px] py-2.5 pl-3 pr-3 text-left text-sm font-medium transition-colors !justify-start
                 ${isActive
                   ? "bg-skydark-accent-bg text-skydark-accent"
                   : "text-skydark-text-secondary hover:bg-skydark-surface-muted hover:text-skydark-text"}

@@ -2,7 +2,6 @@ import { addDays, format, formatISO, setHours, setMinutes, startOfWeek } from "d
 import type { SkydarkDataState } from "../hooks/useSkydarkData";
 import type { CalendarEvent } from "../types/calendar";
 import type { FamilyMember } from "../types/calendar";
-import { publicLogoUrl, weatherCardBackgroundUrl } from "../lib/branding";
 import type { SkydarkList, SkydarkListItem, SkydarkPhoto, SkydarkTask } from "../lib/skyDarkApi";
 
 const CAL = {
@@ -159,11 +158,24 @@ const DEMO_TASKS: SkydarkTask[] = [
   },
 ];
 
-/** Bundled images so Photos / Sleep mode are reachable in demo (no HA media). */
+/** Gradient "scenes" as SVG data URLs so Photos / Sleep mode work in demo without HA media. */
+function demoScene(top: string, mid: string, bottom: string, sun: string): string {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/>` +
+    `<stop offset=".6" stop-color="${mid}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>` +
+    `<rect width="1600" height="1000" fill="url(#g)"/><circle cx="1150" cy="560" r="130" fill="${sun}" opacity=".9"/>` +
+    `<path d="M0 760 Q400 640 800 740 T1600 700 V1000 H0Z" fill="${bottom}" opacity=".85"/></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 export const DEMO_PHOTOS: SkydarkPhoto[] = [
-  { id: "dp1", file_path: weatherCardBackgroundUrl, caption: "Demo sky" },
-  { id: "dp2", file_path: publicLogoUrl, caption: "Demo logo" },
-  { id: "dp3", file_path: weatherCardBackgroundUrl, caption: "Demo sky 2" },
+  { id: "dp1", file_path: demoScene("#1e3a8a", "#f97316", "#7c2d12", "#fde68a"), caption: "Sunset" },
+  { id: "dp2", file_path: demoScene("#0ea5e9", "#bae6fd", "#166534", "#fef9c3"), caption: "Meadow" },
+  { id: "dp3", file_path: demoScene("#312e81", "#a78bfa", "#1e1b4b", "#e0e7ff"), caption: "Dusk" },
+  { id: "dp4", file_path: demoScene("#064e3b", "#34d399", "#022c22", "#ecfccb"), caption: "Forest" },
+  { id: "dp5", file_path: demoScene("#7f1d1d", "#fb7185", "#4c0519", "#ffe4e6"), caption: "Sunrise" },
+  { id: "dp6", file_path: demoScene("#0c4a6e", "#67e8f9", "#134e4a", "#ffffff"), caption: "Lake" },
 ];
 
 const DEMO_LISTS: SkydarkList[] = [

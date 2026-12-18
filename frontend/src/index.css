@@ -84,12 +84,12 @@ body {
   html { font-size: 21px; }
 }
 
-/* Touch targets: at least 44×44pt, but never shrink below label width (min-width: 44px alone caused flex clipping). */
+/* Touch targets: at least 44x44. (max(44px, fit-content) is invalid CSS and dropped the whole declaration.) */
 button:not([data-compact]),
 a:not([data-compact]),
 [role="button"]:not([data-compact]) {
   min-height: 44px;
-  min-width: max(44px, fit-content);
+  min-width: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -50,7 +50,6 @@ export default function ThemeToggleButton({ className = "" }: ThemeToggleButtonP
   return (
     <button
       type="button"
-      data-compact
       onClick={() => setSettings({ themePreference: isDark ? "light" : "dark" })}
       className={`p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-skydark-text-secondary hover:bg-skydark-surface-muted hover:text-skydark-text focus:outline-none focus:ring-2 focus:ring-skydark-accent shrink-0 ${className}`}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}

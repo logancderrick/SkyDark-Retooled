@@ -394,13 +394,13 @@ export default function PhotosView() {
 
           {/* ── Top-left panel row: camera + weather (same card size) ── */}
           <div
-            className="absolute top-6 left-6 z-10 flex flex-wrap gap-3"
+            className="absolute top-6 left-6 z-10 flex flex-wrap items-start gap-3"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Camera card — matches camera tab card style; non-embedded so CalendarCameraPreview
                  renders its own header + stream at the correct aspect ratio */}
             {sleepCameraIds.length > 0 && (
-              <div className="w-[480px] overflow-hidden rounded-[18px] border border-white/15 shadow-[0_4px_24px_rgba(0,0,0,0.7)]">
+              <div className="w-[480px] overflow-hidden rounded-[18px] border border-white/15 bg-gray-950 shadow-[0_4px_24px_rgba(0,0,0,0.7)] [&>div]:max-w-none [&>div]:rounded-none [&>div]:border-0 [&>div]:shadow-none">
                 <CalendarCameraPreview
                   connection={conn}
                   cameraEntityIds={sleepCameraIds}
