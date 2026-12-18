@@ -10,16 +10,27 @@ permissions:
 
 jobs:
   security:
-    name: Secret scan (built bundles + source)
+    name: Secret scan (history + tree + built bundle)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # gitleaks-action lists a PR's commits via the GitHub API even with comments disabled.
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Fail if a JWT/HA token is committed
+          fetch-depth: 0
+      - name: Scan full git history with gitleaks (needs 0 hits)
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+      - name: Fail if a JWT/HA token is in the working tree
         run: |
-          if grep -RIlE "eyJhbGciOi" custom_components/skydark_calendar/www frontend/src frontend/public; then
-            echo "::error::Possible leaked token found in source or built bundle"
+          if grep -RIlE --exclude-dir=.git --exclude-dir=node_modules \
+            'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.' .; then
+            echo "::error::Possible leaked token found in the repository"
             exit 1
           fi
 
@@ -46,6 +57,12 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Fail if the build embedded a token
+        run: |
+          if grep -RIlE 'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.' ../custom_components/skydark_calendar/www; then
+            echo "::error::Built bundle contains a JWT. Check that VITE_HASS_ACCESS_TOKEN is not inlined into production builds."
+            exit 1
+          fi
 
   python:
     name: Python (database/media tests)
