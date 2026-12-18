@@ -17,11 +17,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const { settings, isLocked, setIsLocked } = useAppContext();
   const skydark = useSkydarkDataContext();
   const [isPortrait, setIsPortrait] = useState(false);
-  const [errorDismissed, setErrorDismissed] = useState(false);
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const dataError = skydark?.data?.error ?? null;
 
   useEffect(() => {
-    if (!dataError) setErrorDismissed(false);
+    if (!dataError) setDismissedError(null);
   }, [dataError]);
 
   const { isIdle } = useIdleDetection(
@@ -79,7 +79,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
         <div className="shrink-0">
           <Header />
         </div>
-        {dataError && !errorDismissed && (
+        {dataError && dataError !== dismissedError && (
           <div
             role="alert"
             className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 flex items-center justify-center gap-3"
@@ -94,7 +94,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
             </button>
             <button
               type="button"
-              onClick={() => setErrorDismissed(true)}
+              onClick={() => setDismissedError(dataError)}
               className="shrink-0 text-red-700 underline hover:text-red-900"
               aria-label="Dismiss error"
             >

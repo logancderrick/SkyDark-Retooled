@@ -3,6 +3,7 @@ import { format, parseISO } from "date-fns";
 import type { CalendarEvent } from "../../types/calendar";
 import type { FamilyMember } from "../../types/calendar";
 import { calendarEntityLabel } from "../../lib/calendarEntityUi";
+import { toIsoOrNull } from "../../lib/eventUpdatePayload";
 import Modal from "../Common/Modal";
 import Toggle from "../Common/Toggle";
 import { normalizeCalendarIds } from "./EventColorPattern";
@@ -11,13 +12,6 @@ type EventModalMode = "view" | "edit" | "create";
 
 function toLocalDateTimeInput(date: Date) {
   return format(date, "yyyy-MM-dd'T'HH:mm");
-}
-
-/** Convert a datetime-local value to ISO, or null when empty/invalid. */
-function toIsoOrNull(value: string): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 interface EventModalProps {

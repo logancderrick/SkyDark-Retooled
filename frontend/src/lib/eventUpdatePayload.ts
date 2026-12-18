@@ -13,7 +13,7 @@ export interface EventUpdatePayload {
 }
 
 /** Convert a datetime string to ISO, or null when empty/invalid. */
-function toIsoOrNull(value: string | undefined | null): string | null {
+export function toIsoOrNull(value: string | undefined | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
