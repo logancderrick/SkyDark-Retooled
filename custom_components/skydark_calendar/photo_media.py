@@ -7,8 +7,8 @@ import binascii
 import re
 import shutil
 import uuid
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 from urllib.parse import quote, unquote, urlparse
 
 from homeassistant.core import HomeAssistant
@@ -19,6 +19,8 @@ _MEDIA_SOURCE_PREFIX = "media-source://media_source/local"
 _DATA_URL_RE = re.compile(
     r"^data:(?P<mime>image/[a-zA-Z0-9.+-]+);base64,(?P<data>.+)$", re.DOTALL
 )
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB decoded image cap (guard against WS memory spikes)
+
 _MIME_TO_EXT = {
     "image/jpeg": ".jpg",
     "image/jpg": ".jpg",
@@ -68,10 +70,15 @@ def save_data_url_to_media(
 
     mime_type = match.group("mime").lower()
     encoded = match.group("data")
+    # Reject oversized payloads before decoding to limit memory use.
+    if len(encoded) > (MAX_UPLOAD_BYTES * 4) // 3 + 16:
+        raise ValueError(f"Image is too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
     try:
         raw_bytes = base64.b64decode(encoded, validate=True)
     except (ValueError, binascii.Error) as err:
         raise ValueError("Invalid base64 image payload.") from err
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise ValueError(f"Image is too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
 
     suffix = _extension_for(mime_type, filename_hint)
     filename = f"{uuid.uuid4().hex}{suffix}"

@@ -5,6 +5,9 @@ import { routerFutureFlags } from "./lib/routerFutureFlags";
 import { AppProvider } from "./contexts/AppContext";
 import { SkydarkDataProvider } from "./contexts/SkydarkDataContext";
 import { ViewportSimulatorProvider } from "./contexts/ViewportSimulatorContext";
+import { MotionConfig } from "framer-motion";
+import { ToastProvider } from "./contexts/ToastContext";
+import { WeatherProvider } from "./hooks/useWeeklyWeather";
 import ErrorBoundary from "./components/Common/ErrorBoundary";
 import AppBootstrapGate from "./components/AppBootstrapGate";
 import App from "./App";
@@ -23,17 +26,23 @@ if (!rootEl) {
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
       <ErrorBoundary>
-        <HashRouter future={routerFutureFlags}>
-          <SkydarkDataProvider>
-            <AppProvider>
-              <AppBootstrapGate>
-                <ViewportSimulatorProvider>
-                  <App />
-                </ViewportSimulatorProvider>
-              </AppBootstrapGate>
-            </AppProvider>
-          </SkydarkDataProvider>
-        </HashRouter>
+        <ToastProvider>
+          <MotionConfig reducedMotion="user">
+            <HashRouter future={routerFutureFlags}>
+            <SkydarkDataProvider>
+              <AppProvider>
+                <WeatherProvider>
+                  <AppBootstrapGate>
+                    <ViewportSimulatorProvider>
+                      <App />
+                    </ViewportSimulatorProvider>
+                  </AppBootstrapGate>
+                </WeatherProvider>
+              </AppProvider>
+            </SkydarkDataProvider>
+            </HashRouter>
+          </MotionConfig>
+        </ToastProvider>
       </ErrorBoundary>
     </React.StrictMode>
   );

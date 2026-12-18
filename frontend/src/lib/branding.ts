@@ -6,5 +6,5 @@ const base = import.meta.env.BASE_URL.endsWith("/")
 export const publicLogoUrl = `${base}logo.png`;
 export const publicFaviconUrl = `${base}favicon.png`;
 
-/** Calendar weather hero (`public/`). Encode spaces so URLs stay valid after route remounts and across bases. */
-export const weatherCardBackgroundUrl = `${base}${encodeURIComponent("Weather Card Background 6.png")}`;
+/** Calendar weather hero background (`public/weather-card-bg.webp`, ~200 KB vs 2.1 MB PNG). */
+export const weatherCardBackgroundUrl = `${base}weather-card-bg.webp`;

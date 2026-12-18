@@ -1,0 +1,1 @@
+function s(t,e=window.location.origin){if(!t||t.startsWith("blob:")||t.startsWith("data:"))return t;try{const a=new URL(t,e);if(a.origin!==e||!a.pathname.startsWith("/media/"))return t;a.searchParams.delete("access_token");const n=a.searchParams.toString();return n?`${a.pathname}?${n}`:a.pathname}catch{return t}}export{s as h};

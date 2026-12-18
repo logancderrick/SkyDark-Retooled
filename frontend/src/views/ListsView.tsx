@@ -10,7 +10,10 @@ import {
   serviceAddListItem,
   serviceDeleteList,
   serviceDeleteListItem,
+  serviceSetListItemCompleted,
 } from "../lib/skyDarkApi";
+import { isSkydarkDemo } from "../lib/demoMode";
+import { useToast } from "../contexts/ToastContext";
 import { SKYDARK_COLORS } from "../config/theme";
 
 export interface ListData {
@@ -46,6 +49,7 @@ export default function ListsView() {
   const skydark = useSkydarkDataContext();
   const { familyMembers } = useAppContext();
   const { runIfUnlocked, pinPromptProps } = usePinGate();
+  const { showToast } = useToast();
   const [filterOwnerId, setFilterOwnerId] = useState<string>("");
   const [addListOpen, setAddListOpen] = useState(false);
   const [listToDelete, setListToDelete] = useState<string | null>(null);
@@ -53,7 +57,7 @@ export default function ListsView() {
   const [newListColor, setNewListColor] = useState<string>(SKYDARK_COLORS[0] ?? "#C8E6F5");
   const [newListOwnerId, setNewListOwnerId] = useState<string>("");
   const [localToggles, setLocalToggles] = useState<Set<string>>(new Set());
-  const [localLists, setLocalLists] = useState<ListData[]>(FALLBACK_LISTS);
+  const [localLists, setLocalLists] = useState<ListData[]>(() => (isSkydarkDemo ? FALLBACK_LISTS : []));
   const [createListSaving, setCreateListSaving] = useState(false);
   const [createListError, setCreateListError] = useState<string | null>(null);
   const [listsError, setListsError] = useState<string | null>(null);
@@ -97,23 +101,51 @@ export default function ListsView() {
     );
   };
 
+  const flipLocalToggle = (itemId: string) => {
+    setLocalToggles((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  };
+
   const toggleItem = (listId: string, itemId: string) => {
     runIfUnlocked("checkLists", () => {
-      if (skydark?.data?.connection) {
-        setLocalToggles((prev) => {
-          const next = new Set(prev);
-          if (next.has(itemId)) next.delete(itemId);
-          else next.add(itemId);
-          return next;
-        });
-      } else {
+      const currentList = lists.find((l) => l.id === listId);
+      const item = currentList?.items.find((i) => i.id === itemId);
+      if (!item) return;
+      const desired = !item.completed;
+      const conn = skydark?.data?.connection;
+      if (!conn) {
         setLocalLists((prev) =>
           prev.map((list) => {
             if (list.id !== listId) return list;
-            return { ...list, items: list.items.map((i) => (i.id === itemId ? { ...i, completed: !i.completed } : i)) };
-          })
+            return {
+              ...list,
+              items: list.items.map((i) => (i.id === itemId ? { ...i, completed: desired } : i)),
+            };
+          }),
         );
+        return;
       }
+      // Optimistic overlay, then persist to the backend.
+      flipLocalToggle(itemId);
+      void (async () => {
+        try {
+          await serviceSetListItemCompleted(conn, itemId, desired);
+          await skydark?.refetchLists();
+          setLocalToggles((prev) => {
+            if (!prev.has(itemId)) return prev;
+            const next = new Set(prev);
+            next.delete(itemId);
+            return next;
+          });
+        } catch (err) {
+          flipLocalToggle(itemId);
+          showToast(err instanceof Error ? err.message : "Could not update list item.");
+        }
+      })();
     });
   };
 
@@ -257,6 +289,9 @@ export default function ListsView() {
         </div>
       </div>
       <div className="flex flex-col gap-6 pb-4">
+        {filteredLists.length === 0 && (
+          <p className="text-sm text-skydark-text-secondary">No lists yet. Create one to get started.</p>
+        )}
         {filteredLists.map((list) => (
           <ListCard
             key={list.id}

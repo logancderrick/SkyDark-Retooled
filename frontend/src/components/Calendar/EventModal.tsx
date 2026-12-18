@@ -49,9 +49,6 @@ export default function EventModal({
   const [selectedCalendarId, setSelectedCalendarId] = useState<string>("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
-  const [repeats, setRepeats] = useState(false);
-  const [countdown, setCountdown] = useState(false);
-  const [reminder, setReminder] = useState(false);
 
   useEffect(() => {
     if (open && event) setMode("view");
@@ -86,9 +83,6 @@ export default function EventModal({
       setSelectedCalendarId(defaultHa);
       setDescription("");
       setLocation("");
-      setRepeats(false);
-      setCountdown(false);
-      setReminder(false);
     }
   }, [event, open, familyMembers, defaultStartDate, haCalendarEntityIds, defaultHaCalendarEntityId]);
 
@@ -252,19 +246,6 @@ export default function EventModal({
                   </div>
                 </>
               )}
-
-              <div className="flex items-center justify-between py-1">
-                <span className="text-sm font-medium text-skydark-text">Repeats</span>
-                <Toggle checked={repeats} onChange={setRepeats} aria-label="Repeats" />
-              </div>
-              <div className="flex items-center justify-between py-1">
-                <span className="text-sm font-medium text-skydark-text">Countdown</span>
-                <Toggle checked={countdown} onChange={setCountdown} aria-label="Countdown" />
-              </div>
-              <div className="flex items-center justify-between py-1">
-                <span className="text-sm font-medium text-skydark-text">Reminder</span>
-                <Toggle checked={reminder} onChange={setReminder} aria-label="Reminder" />
-              </div>
 
               <div>
                 {creating ? (

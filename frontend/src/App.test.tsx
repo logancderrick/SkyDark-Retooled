@@ -5,6 +5,7 @@ import { routerFutureFlags } from "./lib/routerFutureFlags";
 import { AppProvider } from "./contexts/AppContext";
 import { SkydarkDataContext } from "./contexts/SkydarkDataContext";
 import { ViewportSimulatorProvider } from "./contexts/ViewportSimulatorContext";
+import { WeatherProvider } from "./hooks/useWeeklyWeather";
 import AppBootstrapGate from "./components/AppBootstrapGate";
 import { buildDemoSkydarkState } from "./dev/demoSkydarkData";
 import App from "./App";
@@ -45,9 +46,11 @@ function TestWrapper({ children }: { children: React.ReactNode }) {
     <MemoryRouter future={routerFutureFlags} initialEntries={["/calendar"]}>
       <SkydarkDataContext.Provider value={demoSkydarkValue}>
         <AppProvider>
-          <AppBootstrapGate>
-            <ViewportSimulatorProvider>{children}</ViewportSimulatorProvider>
-          </AppBootstrapGate>
+          <WeatherProvider>
+            <AppBootstrapGate>
+              <ViewportSimulatorProvider>{children}</ViewportSimulatorProvider>
+            </AppBootstrapGate>
+          </WeatherProvider>
         </AppProvider>
       </SkydarkDataContext.Provider>
     </MemoryRouter>

@@ -23,6 +23,10 @@ import { useSkydarkDataContext } from "../contexts/SkydarkDataContext";
 import { REMOTE_CALENDAR_DEFAULT_COLORS } from "../components/Calendar/EventColorPattern";
 import { CameraIcon } from "../components/Layout/SidebarIcons";
 import { getCustomHassUrl, setCustomHassUrl } from "../lib/haConnection";
+import { useToast } from "../contexts/ToastContext";
+import { fileToCompressedDataUrl } from "../lib/imageUpload";
+import { saveWeatherBackgroundWS } from "../lib/skyDarkApi";
+import { useResolvedMediaUrl } from "../hooks/useResolvedMediaUrl";
 
 export default function SettingsView() {
   const {
@@ -40,6 +44,8 @@ export default function SettingsView() {
   const viewportSimulator = useViewportSimulator();
   const weather = useWeatherData();
   const skydark = useSkydarkDataContext();
+  const { showToast } = useToast();
+  const conn = skydark?.data?.connection ?? null;
   const pendingPinActionRef = useRef<(() => void) | null>(null);
   const [remoteDraft, setRemoteDraft] = useState(() =>
     (settings.remoteCalendarEntities ?? []).join("\n"),
@@ -53,16 +59,18 @@ export default function SettingsView() {
   const [setPinStep, setSetPinStep] = useState<"current" | "new" | "confirm">("current");
   const [newPinForConfirm, setNewPinForConfirm] = useState("");
   const [pinError, setPinError] = useState("");
-  const [keyboardClicks, setKeyboardClicks] = useState(true);
   const [addProfileOpen, setAddProfileOpen] = useState(false);
   const [memberToDelete, setMemberToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [memberDeleteError, setMemberDeleteError] = useState<string | null>(null);
+  const [memberDeleting, setMemberDeleting] = useState(false);
   const [editColorMember, setEditColorMember] = useState<{ id: string; name: string; color: string } | null>(null);
   const [customHassUrl, setCustomHassUrlLocal] = useState<string>(() => getCustomHassUrl() ?? "");
   const [hassUrlChangeMessage, setHassUrlChangeMessage] = useState<string>("");
-  const [weatherImagePreview, setWeatherImagePreview] = useState<string | null>(
-    settings.weatherBackgroundImageUrl || null
-  );
+  const [weatherImagePreview, setWeatherImagePreview] = useState<string | null>(null);
   const [weatherImageLoading, setWeatherImageLoading] = useState(false);
+  const [weatherImageError, setWeatherImageError] = useState<string | null>(null);
+  const resolvedWeatherBackground = useResolvedMediaUrl(settings.weatherBackgroundImageUrl, conn);
+  const shownWeatherPreview = weatherImagePreview ?? resolvedWeatherBackground ?? null;
 
   const handleAddProfile = (result: { name: string; color: string }) => {
     addFamilyMember({
@@ -175,43 +183,64 @@ export default function SettingsView() {
     }
   };
 
-  const handleWeatherImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleWeatherImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+    setWeatherImageError(null);
 
-    // Validate file type
     if (!file.type.startsWith("image/")) {
-      alert("Please select an image file (PNG, JPG, etc.)");
+      setWeatherImageError("Please select an image file (PNG, JPG, etc.)");
       return;
     }
-
-    // Validate file size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
-      alert("Image must be smaller than 5MB");
+      setWeatherImageError("Image must be smaller than 5MB");
       return;
     }
 
     setWeatherImageLoading(true);
-    const reader = new FileReader();
-
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string;
-      setWeatherImagePreview(dataUrl);
-      setSettings({ weatherBackgroundImageUrl: dataUrl });
+    try {
+      const dataUrl = await fileToCompressedDataUrl(file, { maxDimension: 1920, quality: 0.82 });
+      if (conn) {
+        // Store the image as a media file; keep only a small URL in the settings blob.
+        const previousUrl = settings.weatherBackgroundImageUrl;
+        const res = await saveWeatherBackgroundWS(conn, dataUrl, previousUrl);
+        if (!res?.url) throw new Error("Upload failed");
+        setWeatherImagePreview(null);
+        setSettings({ weatherBackgroundImageUrl: res.url });
+      } else {
+        setWeatherImagePreview(dataUrl);
+        setSettings({ weatherBackgroundImageUrl: dataUrl });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not read image";
+      setWeatherImageError(message);
+      showToast(message);
+    } finally {
       setWeatherImageLoading(false);
-    };
-
-    reader.onerror = () => {
-      alert("Error reading file");
-      setWeatherImageLoading(false);
-    };
-
-    reader.readAsDataURL(file);
+    }
   };
 
   const handleClearWeatherImage = () => {
     setWeatherImagePreview(null);
+    setWeatherImageError(null);
     setSettings({ weatherBackgroundImageUrl: undefined });
+  };
+
+  const handleDeleteMember = async () => {
+    if (!memberToDelete) return;
+    setMemberDeleteError(null);
+    setMemberDeleting(true);
+    try {
+      await removeFamilyMember(memberToDelete.id);
+      setMemberToDelete(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not delete profile";
+      setMemberDeleteError(message);
+      showToast(message);
+    } finally {
+      setMemberDeleting(false);
+    }
   };
 
   const requireUnlockToChangeSettings =
@@ -245,7 +274,8 @@ export default function SettingsView() {
                 <label className="block text-sm font-medium text-skydark-text mb-1.5">Family name</label>
                 <input
                   type="text"
-                  value={settings.familyName ?? "The Derricks"}
+                  value={settings.familyName ?? ""}
+                  placeholder="Family name"
                   onChange={(e) => setSettings({ familyName: e.target.value })}
                   className="input-skydark max-w-md"
                 />
@@ -275,7 +305,10 @@ export default function SettingsView() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setMemberToDelete({ id: m.id, name: m.name })}
+                          onClick={() => {
+                            setMemberDeleteError(null);
+                            setMemberToDelete({ id: m.id, name: m.name });
+                          }}
                           disabled={members.length <= 1}
                           className="p-1.5 rounded-lg hover:bg-red-50 text-skydark-text-secondary hover:text-red-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-skydark-text-secondary"
                           aria-label={`Delete ${m.name}`}
@@ -338,18 +371,6 @@ export default function SettingsView() {
               />
             </SettingsSection>
 
-            <SettingsSection title="Volume" icon={<GeneralIcon className="w-5 h-5 text-skydark-text-secondary" />}>
-              <SettingRow
-                label="Keyboard clicks"
-                control={
-                  <Toggle
-                    checked={keyboardClicks}
-                    onChange={setKeyboardClicks}
-                    aria-label="Keyboard clicks"
-                  />
-                }
-              />
-            </SettingsSection>
           </>
         )}
 
@@ -376,7 +397,6 @@ export default function SettingsView() {
                       setSetPinStep("current");
                       setNewPinForConfirm("");
                       setShowSetPin(true);
-                      (window as unknown as { __pendingPinAction?: () => void }).__pendingPinAction = undefined;
                     }}
                     className="text-sm font-medium text-skydark-accent hover:underline"
                   >
@@ -732,14 +752,19 @@ export default function SettingsView() {
                 <label className="block text-sm font-medium text-skydark-text mb-1.5">
                   Weather card background image (optional)
                 </label>
-                {weatherImagePreview && (
+                {shownWeatherPreview && (
                   <div className="mb-4 rounded-lg overflow-hidden border border-skydark-border bg-skydark-surface">
                     <img
-                      src={weatherImagePreview}
+                      src={shownWeatherPreview}
                       alt="Weather card background preview"
                       className="w-full h-32 object-cover"
                     />
                   </div>
+                )}
+                {weatherImageError && (
+                  <p className="mb-3 text-sm text-red-600" role="alert">
+                    {weatherImageError}
+                  </p>
                 )}
                 <div className="flex items-center gap-3">
                   <label className="relative inline-block">
@@ -754,7 +779,7 @@ export default function SettingsView() {
                       {weatherImageLoading ? "Loading..." : "Choose Image"}
                     </span>
                   </label>
-                  {weatherImagePreview && (
+                  {shownWeatherPreview && (
                     <button
                       type="button"
                       onClick={handleClearWeatherImage}
@@ -863,25 +888,30 @@ export default function SettingsView() {
         {memberToDelete && (
           <div className="space-y-4">
             <p className="text-sm text-skydark-text-secondary">
-              This will remove {memberToDelete.name} from family members. This cannot be undone.
+              This will remove {memberToDelete.name} from family members. Their chores and points move to another
+              family member; events stay on the calendar. This cannot be undone.
             </p>
+            {memberDeleteError && (
+              <p className="text-sm text-red-600" role="alert">
+                {memberDeleteError}
+              </p>
+            )}
             <div className="flex gap-3 justify-end">
               <button
                 type="button"
                 onClick={() => setMemberToDelete(null)}
-                className="btn-secondary"
+                disabled={memberDeleting}
+                className="btn-secondary disabled:opacity-60"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  removeFamilyMember(memberToDelete.id);
-                  setMemberToDelete(null);
-                }}
-                className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-medium hover:bg-red-600"
+                onClick={() => void handleDeleteMember()}
+                disabled={memberDeleting}
+                className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-medium hover:bg-red-600 disabled:opacity-60"
               >
-                Delete
+                {memberDeleting ? "Deleting…" : "Delete"}
               </button>
             </div>
           </div>

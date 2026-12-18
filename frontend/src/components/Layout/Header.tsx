@@ -48,7 +48,7 @@ export default function Header({
   const hideHeaderForecastOnCalendar = pathname === "/calendar";
   const weather = useWeatherData();
   const currentWeather = weather.current;
-  const familyName = settings.familyName?.trim() || "The Derricks";
+  const familyName = settings.familyName?.trim() || "Family";
 
   useEffect(() => {
     const update = () => {
