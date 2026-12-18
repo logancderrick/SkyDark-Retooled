@@ -2,6 +2,15 @@
 
 All notable changes to Skydark Family Calendar are documented here.
 
+## [1.0.2] - 2026-12-18
+
+- First-load error: partial data-fetch failures now show a dismissible "partially loaded" notice (Retry / Dismiss) instead of the red "SkyDark data is unavailable" alert; the hard alert only appears on a real connection failure (or when every request fails), and the auto-retry no longer drops the HA connection on partial failures
+- Calendar dashboard: slimmer header, compact weather hero with an expandable full forecast card, and a new panoramic hero cover image (`weather-hero-bg.webp`, painted sunset plate + original family artwork) so the artwork is visible without cropping anyone; tap the photo button for the full-size lightbox
+- Month grid: denser cells (32 px date control, 36 px event chips, 13 px titles, inline event-count badge, 3-chip preview, at least one chip on busy days), plus a new "6 weeks" calendar view next to "4 weeks"
+- Weather tiles: spread evenly with readable hi/lo temperatures
+- Settings: phone tab strip edge-fade scroll hint
+- Polish: icon + CTA empty states on Rewards / Photos / Cameras, theme-aware ErrorBoundary, demo banner moved to top-center, 10-11 px labels raised to 12 px
+
 ## [1.0.1] - unreleased
 
 - Docs accuracy pass: fix weather-background and HA-URL documentation to match real behavior
