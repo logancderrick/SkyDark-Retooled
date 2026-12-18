@@ -225,5 +225,6 @@ export function buildDemoSkydarkState(): SkydarkDataState {
     rewards: [],
     loading: false,
     error: null,
+    warning: null,
   };
 }

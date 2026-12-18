@@ -53,7 +53,7 @@ describe("useSkydarkData load()", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps fulfilled data and surfaces an error when one fetch rejects", async () => {
+  it("surfaces a warning (not a hard error) and keeps the connection when one fetch rejects", async () => {
     apiMocks.fetchRewards.mockRejectedValueOnce(new Error("boom"));
     const seen: SkydarkDataState[] = [];
     render(<Probe onData={(d) => seen.push(d)} />);
@@ -64,7 +64,44 @@ describe("useSkydarkData load()", () => {
 
     const latest = seen.at(-1) as SkydarkDataState;
     expect(latest.appSettings).toEqual({ familyName: "Smith" });
-    expect(latest.error).not.toBeNull();
+    expect(latest.warning).not.toBeNull();
+    expect(latest.error).toBeNull();
     expect(latest.connection).not.toBeNull();
+    expect(connectionMocks.clearHAConnection).not.toHaveBeenCalled();
+  });
+
+  it("sets a hard error when the connection fails", async () => {
+    connectionMocks.getHAConnection.mockRejectedValueOnce(new Error("auth failed"));
+    const seen: SkydarkDataState[] = [];
+    render(<Probe onData={(d) => seen.push(d)} />);
+
+    await waitFor(() => {
+      expect(seen.at(-1)?.loading).toBe(false);
+    });
+
+    const latest = seen.at(-1) as SkydarkDataState;
+    expect(latest.error).toBe("auth failed");
+    expect(latest.warning).toBeNull();
+  });
+
+  it("treats zero successful fetches as a hard error", async () => {
+    apiMocks.fetchEvents.mockRejectedValueOnce(new Error("events down"));
+    apiMocks.fetchTasks.mockRejectedValueOnce(new Error("tasks down"));
+    apiMocks.fetchLists.mockRejectedValueOnce(new Error("lists down"));
+    apiMocks.fetchFamilyMembers.mockRejectedValueOnce(new Error("family down"));
+    apiMocks.fetchConfig.mockRejectedValueOnce(new Error("config down"));
+    apiMocks.fetchAppSettings.mockRejectedValueOnce(new Error("settings down"));
+    apiMocks.fetchPoints.mockRejectedValueOnce(new Error("points down"));
+    apiMocks.fetchRewards.mockRejectedValueOnce(new Error("rewards down"));
+    const seen: SkydarkDataState[] = [];
+    render(<Probe onData={(d) => seen.push(d)} />);
+
+    await waitFor(() => {
+      expect(seen.at(-1)?.loading).toBe(false);
+    });
+
+    const latest = seen.at(-1) as SkydarkDataState;
+    expect(latest.error).not.toBeNull();
+    expect(latest.warning).toBeNull();
   });
 });

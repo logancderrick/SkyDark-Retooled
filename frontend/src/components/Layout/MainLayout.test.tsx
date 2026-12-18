@@ -10,8 +10,12 @@ import MainLayout from "./MainLayout";
 
 const refetch = vi.fn(async () => {});
 
-function MainLayoutHarness({ error }: { error: string | null }) {
-  const data: SkydarkDataState = { ...buildDemoSkydarkState(), error };
+function MainLayoutHarness({ error, warning }: { error?: string | null; warning?: string | null }) {
+  const data: SkydarkDataState = {
+    ...buildDemoSkydarkState(),
+    error: error ?? null,
+    warning: warning ?? null,
+  };
   const value = {
     data,
     refetch,
@@ -41,5 +45,15 @@ describe("MainLayout error banner", () => {
 
     rerender(<MainLayoutHarness error="err-b" />);
     expect(screen.getByRole("alert").textContent).toContain("err-b");
+  });
+
+  it("shows a dismissible status notice for a partial warning, not a red alert", () => {
+    render(<MainLayoutHarness warning="1 data request failed to load." />);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("1 data request failed to load.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss notice" }));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
