@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useId, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import CloseIcon from "./CloseIcon";
 
 export type ModalVariant = "center" | "slideRight";
 
@@ -13,9 +14,11 @@ interface ModalProps {
   variant?: ModalVariant;
   /** Optional action (e.g. Edit icon) shown in the header next to the title. */
   rightAction?: ReactNode;
+  /** Optional sticky bar rendered below the scrollable body (always visible). */
+  footer?: ReactNode;
 }
 
-export default function Modal({ open, onClose, title, children, variant = "center", rightAction }: ModalProps) {
+export default function Modal({ open, onClose, title, children, variant = "center", rightAction, footer }: ModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(open, dialogRef, onClose);
@@ -68,21 +71,41 @@ export default function Modal({ open, onClose, title, children, variant = "cente
               aria-modal="true"
               aria-labelledby={titleId}
             >
-              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 p-4 border-b border-skydark-border shrink-0">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="p-2 -ml-2 rounded-lg hover:bg-skydark-surface-muted text-skydark-text-secondary"
-                  aria-label="Close"
-                >
-                  ←
-                </button>
-                <h2 id={titleId} className="text-lg font-semibold text-skydark-text text-center min-w-0">
-                  {title}
-                </h2>
-                <div className="w-10 flex justify-end">{rightAction ?? null}</div>
-              </div>
+              {isSlideRight ? (
+                <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 p-4 border-b border-skydark-border shrink-0">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="p-2 -ml-2 rounded-lg hover:bg-skydark-surface-muted text-skydark-text-secondary"
+                    aria-label="Close"
+                  >
+                    ←
+                  </button>
+                  <h2 id={titleId} className="text-lg font-semibold text-skydark-text text-center min-w-0">
+                    {title}
+                  </h2>
+                  <div className="w-10 flex justify-end">{rightAction ?? null}</div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3 p-4 border-b border-skydark-border shrink-0">
+                  <h2 id={titleId} className="text-lg font-semibold text-skydark-text min-w-0">
+                    {title}
+                  </h2>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {rightAction ?? null}
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="p-2 -mr-2 rounded-lg hover:bg-skydark-surface-muted text-skydark-text-secondary"
+                      aria-label="Close"
+                    >
+                      <CloseIcon className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="p-4 overflow-auto flex-1">{children}</div>
+              {footer && <div className="p-4 border-t border-skydark-border shrink-0">{footer}</div>}
             </motion.div>
           </div>
         </>

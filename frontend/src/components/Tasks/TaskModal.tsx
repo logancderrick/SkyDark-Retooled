@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import data from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
 import type { FamilyMember } from "../../types/calendar";
@@ -52,8 +52,11 @@ export default function TaskModal({
   const [customMonth, setCustomMonth] = useState(1);
   const [customWeekday, setCustomWeekday] = useState(1);
   const [customWeekOfMonth, setCustomWeekOfMonth] = useState(1);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const formId = useId();
 
   useEffect(() => {
+    setShowEmojiPicker(false);
     if (task) {
       setTitle(task.title);
       setAssigneeId(task.assignee_id);
@@ -178,24 +181,59 @@ export default function TaskModal({
       onClose={onClose}
       title={task ? "Edit Task" : "Add Task"}
       variant="slideRight"
+      footer={
+        <div className="space-y-2">
+          {task && onDelete && (
+            <button
+              type="button"
+              onClick={() => {
+                onDelete(task.id);
+              }}
+              className="w-full py-2.5 rounded-xl border border-red-200 text-red-600 font-medium text-sm hover:bg-red-50 transition-colors"
+            >
+              Delete
+            </button>
+          )}
+          <button type="submit" form={formId} className="btn-primary w-full">
+            {task ? "Save" : "Add"}
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="flex flex-col h-full">
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col h-full">
         <div className="space-y-5 flex-1">
+          <div>
+            <label className="block text-sm font-medium text-skydark-text mb-1.5">Title</label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="input-skydark"
+              placeholder="Task title"
+              required
+              autoFocus
+            />
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-skydark-text mb-1.5">Chore emoji (optional)</label>
             <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-skydark-border bg-skydark-surface-muted text-2xl"
-                aria-hidden
+              <button
+                type="button"
+                onClick={() => setShowEmojiPicker((v) => !v)}
+                className="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border-2 border-skydark-border bg-skydark-surface-muted text-2xl px-2 hover:border-skydark-accent transition-colors"
+                aria-label="Choose emoji"
+                aria-expanded={showEmojiPicker}
+                aria-controls={showEmojiPicker ? "emoji-picker-panel" : undefined}
               >
-                {emoji || "–"}
-              </span>
+                {emoji || "😀"}
+              </button>
               <input
                 type="text"
                 value={emoji}
                 onChange={(e) => setEmoji(e.target.value)}
                 className="input-skydark min-w-0 flex-1 font-sans text-lg"
-                placeholder="Pick below or paste any emoji"
+                placeholder="Paste any emoji"
                 aria-label="Chore emoji"
                 autoComplete="off"
               />
@@ -203,21 +241,25 @@ export default function TaskModal({
                 Clear
               </button>
             </div>
-            <p className="text-xs text-skydark-text-secondary mb-2">
-              Full Unicode emoji set (search and categories — same characters as phone emoji keyboards).
-            </p>
-            <div className="w-full max-h-[min(52vh,340px)] min-h-[260px] overflow-y-auto overflow-x-hidden rounded-xl border border-skydark-border bg-skydark-surface">
-              <Picker
-                data={data}
-                theme={emojiMartTheme}
-                previewPosition="bottom"
-                skinTonePosition="search"
-                perLine={8}
-                maxFrequentRows={2}
-                style={{ width: "100%" }}
-                onEmojiSelect={(item: { native: string }) => setEmoji(item.native)}
-              />
-            </div>
+            {showEmojiPicker && (
+              <>
+                <p className="text-xs text-skydark-text-secondary mb-2">
+                  Full Unicode emoji set (search and categories — same characters as phone emoji keyboards).
+                </p>
+                <div id="emoji-picker-panel" className="w-full max-h-[min(52vh,340px)] min-h-[260px] overflow-y-auto overflow-x-hidden rounded-xl border border-skydark-border bg-skydark-surface">
+                  <Picker
+                    data={data}
+                    theme={emojiMartTheme}
+                    previewPosition="bottom"
+                    skinTonePosition="search"
+                    perLine={8}
+                    maxFrequentRows={2}
+                    style={{ width: "100%" }}
+                    onEmojiSelect={(item: { native: string }) => setEmoji(item.native)}
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div>
@@ -294,18 +336,6 @@ export default function TaskModal({
               value={points}
               onChange={(e) => setPoints(parseInt(e.target.value, 10) || 0)}
               className="input-skydark mt-1"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-skydark-text mb-1.5">Title</label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="input-skydark"
-              placeholder="Task title"
-              required
             />
           </div>
 
@@ -496,25 +526,6 @@ export default function TaskModal({
           </div>
         </div>
 
-        <div className="pt-6 pb-2 shrink-0 space-y-2">
-          {task && onDelete && (
-            <button
-              type="button"
-              onClick={() => {
-                onDelete(task.id);
-              }}
-              className="w-full py-2.5 rounded-xl border border-red-200 text-red-600 font-medium text-sm hover:bg-red-50 transition-colors"
-            >
-              Delete
-            </button>
-          )}
-          <button
-            type="submit"
-            className="btn-primary w-full"
-          >
-            {task ? "Save" : "Add"}
-          </button>
-        </div>
       </form>
     </Modal>
   );

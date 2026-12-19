@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import Modal from "./Modal";
 import type { Reward } from "../../types/rewards";
 
@@ -17,6 +17,7 @@ export default function RewardModal({
   const [name, setName] = useState("");
   const [points, setPoints] = useState(0);
   const [saving, setSaving] = useState(false);
+  const formId = useId();
 
   useEffect(() => {
     if (open) {
@@ -38,8 +39,23 @@ export default function RewardModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Add reward" variant="slideRight">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Add reward"
+      variant="slideRight"
+      footer={
+        <button
+          type="submit"
+          form={formId}
+          disabled={saving}
+          className="btn-primary w-full disabled:opacity-60"
+        >
+          {saving ? "Adding…" : "Add"}
+        </button>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
           <label className="block text-sm font-medium text-skydark-text mb-1.5">Name</label>
           <input
@@ -61,13 +77,6 @@ export default function RewardModal({
             className="input-skydark w-full"
           />
         </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="btn-primary w-full disabled:opacity-60"
-        >
-          {saving ? "Adding…" : "Add"}
-        </button>
       </form>
     </Modal>
   );
