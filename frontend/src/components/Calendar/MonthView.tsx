@@ -121,7 +121,10 @@ function MonthDayCell({
     0,
     Math.min(dayEvents.length, MAX_PREVIEW_EVENTS, maxChipsThatFit),
   );
-  const overflowCount = dayEvents.length - visibleEvents.length;
+  // The footer always reports the day's total event count, never the number of
+  // chips we hid. hasHidden just gates whether the footer is shown.
+  const hasHidden = visibleEvents.length < dayEvents.length;
+  const overflowCount = hasHidden ? dayEvents.length : 0;
   const isCurrentMonth = isSameMonth(d, focusMonth);
   const today = isToday(d);
   const isWeekend = d.getDay() === 0 || d.getDay() === 6;

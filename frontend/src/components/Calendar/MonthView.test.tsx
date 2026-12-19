@@ -120,6 +120,8 @@ describe("MonthView", () => {
       expect(screen.getAllByRole("button", { name: /^Event 1, 9:00 AM/ })).toHaveLength(1);
       expect(screen.getAllByRole("button", { name: /^Event 2, 10:00 AM/ })).toHaveLength(1);
       expect(screen.queryByRole("button", { name: /^Event 3, 11:00 AM/ })).toBeNull();
+      // The footer's rendered label shows the day's total (3), not the hidden count.
+      expect(screen.getByText("View all 3")).toBeDefined();
       expect(screen.getByRole("button", { name: /Show all 3 events/i })).toBeDefined();
     } finally {
       restore();
