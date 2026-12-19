@@ -510,11 +510,11 @@ export default function ImprovedWeatherCard({
               </div>
             </div>
           </button>
-          <ul className="flex w-full items-stretch gap-1.5" aria-hidden>
+          <ul className="flex w-full items-stretch gap-1.5 overflow-x-auto pb-1" aria-hidden>
             {days.slice(0, 7).map((d, i) => (
               <li
                 key={`strip-${i}`}
-                className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-md bg-slate-950/40 px-1 py-1"
+                className="flex min-w-[72px] flex-1 flex-col items-center gap-0.5 rounded-md bg-slate-950/40 px-1 py-1"
               >
                 <span className="w-full truncate text-center text-[12px] font-semibold uppercase tracking-wide text-white/80">
                   {shortDay(d, i)}

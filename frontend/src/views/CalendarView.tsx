@@ -311,7 +311,7 @@ export default function CalendarView() {
   };
 
   return (
-    <div className="h-full flex flex-col min-h-0 bg-skydark-bg">
+    <div className="h-full flex flex-col min-h-0 bg-skydark-bg phone:pb-36">
       <CalendarDashboardTopCards />
       <div className="mb-3 flex min-h-10 min-w-0 shrink-0 flex-wrap items-center gap-2 pb-0.5 sm:flex-nowrap sm:overflow-x-auto">
         <div className="flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">

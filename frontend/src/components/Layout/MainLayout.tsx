@@ -86,6 +86,24 @@ export default function MainLayout({ children }: MainLayoutProps) {
         <div className="shrink-0">
           <Header />
         </div>
+        {isSkydarkDemo && !demoChipDismissed && (
+          <div
+            role="status"
+            className="shrink-0 flex items-center justify-center gap-1 border-b border-amber-200 bg-amber-50 px-3 py-1 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950 dark:text-amber-100"
+            title="Demo mode — no Home Assistant connection. Sample data for layout review; changes are not saved to HA."
+          >
+            <span className="truncate">Demo mode — sample data</span>
+            <button
+              type="button"
+              data-compact
+              onClick={() => setDemoChipDismissed(true)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base hover:bg-amber-100 dark:hover:bg-amber-900"
+              aria-label="Dismiss demo notice"
+            >
+              ×
+            </button>
+          </div>
+        )}
         {dataError && dataError !== dismissedError && (
           <div
             role="alert"
@@ -136,7 +154,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           className={`flex-1 bg-skydark-bg p-5 sm:p-6 ${
             lockShell ? "min-h-0 flex flex-col overflow-hidden" : ""
           } ${shouldLockToViewport ? "overflow-hidden" : scrollMainInFlexChild ? "" : "overflow-y-auto"} ${
-            isPortrait && !shouldLockToViewport ? "pb-24" : ""
+            isPortrait && !shouldLockToViewport ? "pb-44" : ""
           }`}
         >
           {scrollMainInFlexChild ? (
@@ -145,23 +163,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
             children
           )}
         </main>
-        {isSkydarkDemo && !demoChipDismissed && (
-          <div
-            role="status"
-            className={`fixed z-40 flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 py-0.5 pl-3 pr-0.5 text-xs text-amber-950 shadow-md dark:border-amber-700/60 dark:bg-amber-950 dark:text-amber-100 left-1/2 top-3 -translate-x-1/2`}
-            title="Demo mode — no Home Assistant connection. Sample data for layout review; changes are not saved to HA."
-          >
-            <span>Demo mode — sample data</span>
-            <button
-              type="button"
-              onClick={() => setDemoChipDismissed(true)}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base hover:bg-amber-100 dark:hover:bg-amber-900"
-              aria-label="Dismiss demo notice"
-            >
-              ×
-            </button>
-          </div>
-        )}
         {isPortrait && <MobileNav position="bottom" forceVisible iconOnly />}
       </div>
     </div>

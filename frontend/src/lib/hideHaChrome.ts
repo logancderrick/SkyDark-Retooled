@@ -50,11 +50,31 @@ export function isHaChromeHidden(): boolean {
   return _hidden;
 }
 
+/** True only when this app is embedded as an iframe inside a Home Assistant frontend. */
+export function isInHaIframe(): boolean {
+  if (window.self === window.top) return false;
+  return getHaParentRoot() != null;
+}
+
 // ── Shadow root helpers ───────────────────────────────────────────────────────
+
+/**
+ * Same-origin Home Assistant root element in the parent document, if any.
+ * This is the app's existing HA-embedding signal (see also haConnection.ts and
+ * haAuth.ts). Cross-origin parents are unreachable, so they report null — which
+ * is correct because the sidebar/header toggle can only reach a same-origin HA.
+ */
+function getHaParentRoot(): Element | null {
+  try {
+    return window.parent.document.querySelector("home-assistant");
+  } catch {
+    return null;
+  }
+}
 
 function getHaMainShadow(): ShadowRoot | null {
   try {
-    const ha = window.parent.document.querySelector("home-assistant");
+    const ha = getHaParentRoot();
     const haMain = ha?.shadowRoot?.querySelector("home-assistant-main");
     return (haMain as Element | undefined)?.shadowRoot ?? null;
   } catch {

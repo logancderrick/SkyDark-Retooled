@@ -7,6 +7,7 @@ import { publicLogoUrl } from "../../lib/branding";
 import ThemeToggleButton from "../Common/ThemeToggleButton";
 import {
   isHaChromeHidden,
+  isInHaIframe,
   onHaChromeStateChange,
   toggleHaChrome,
 } from "../../lib/hideHaChrome";
@@ -44,6 +45,8 @@ export default function Header({
   // Track whether the HA sidebar + header are currently hidden
   const [haChromeHidden, setHaChromeHidden] = useState(isHaChromeHidden);
   useEffect(() => onHaChromeStateChange(setHaChromeHidden), []);
+  /** Only offer the HA sidebar/header toggle inside HA's own iframe panel. */
+  const inHaIframe = isInHaIframe();
   /** Calendar body already has a full-width forecast card; skip duplicate header strip there. */
   const hideHeaderForecastOnCalendar = pathname === "/calendar";
   const weather = useWeatherData();
@@ -85,23 +88,23 @@ export default function Header({
       style={{ minHeight: 64 }}
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-wrap phone:flex-1 phone:flex-nowrap">
           <img
             src={publicLogoUrl}
             alt=""
             width={36}
             height={36}
-            className="h-9 w-9 object-contain shrink-0 md:hidden"
+            className="h-9 w-9 object-contain shrink-0 md:hidden phone:hidden"
             aria-hidden
           />
-          <h1 className="text-lg sm:text-xl font-semibold text-skydark-text truncate">
+          <h1 className="text-lg sm:text-xl font-semibold text-skydark-text truncate min-w-0 phone:flex-1">
             {familyName}
           </h1>
           <span className="text-base sm:text-lg font-semibold text-skydark-text shrink-0 tabular-nums">
             {time}
           </span>
           {weather.locationLabel && (
-            <span className="text-sm sm:text-base font-medium text-skydark-text-secondary shrink-0">
+            <span className="text-sm sm:text-base font-medium text-skydark-text-secondary shrink-0 phone:hidden">
               {weather.locationLabel}
             </span>
           )}
@@ -113,12 +116,13 @@ export default function Header({
         </div>
         <div className="flex items-center gap-3 shrink-0 min-w-0">
           {/* HA sidebar/header toggle */}
+          {inHaIframe && (
           <button
             type="button"
             onClick={toggleHaChrome}
             title={haChromeHidden ? "Show Home Assistant sidebar and header" : "Hide Home Assistant sidebar and header (full-screen view)"}
             aria-label={haChromeHidden ? "Show Home Assistant sidebar and header" : "Hide Home Assistant sidebar and header"}
-            className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg opacity-60 hover:opacity-100 focus:opacity-100 transition-opacity focus:outline-none focus:ring-2 focus:ring-skydark-accent"
+            className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg opacity-60 hover:opacity-100 focus:opacity-100 transition-opacity focus:outline-none focus:ring-2 focus:ring-skydark-accent phone:hidden"
           >
             {/* Panel / sidebar icon */}
             <svg
@@ -150,12 +154,13 @@ export default function Header({
               )}
             </svg>
           </button>
+          )}
           <ThemeToggleButton />
           {settings.showTopWeeklyForecast &&
             !hideHeaderForecastOnCalendar &&
             weather.weekly.length > 0 && (
             <div
-              className="flex items-center gap-2 overflow-x-auto pb-1 max-w-[52vw]"
+              className="flex items-center gap-2 overflow-x-auto pb-1 max-w-[52vw] phone:hidden"
               aria-label="Top weekly forecast"
             >
               {weather.weekly.slice(0, 7).map((day) => (
