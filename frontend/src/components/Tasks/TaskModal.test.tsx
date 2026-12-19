@@ -51,4 +51,18 @@ describe("TaskModal", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(container.querySelector("#emoji-picker-panel")).toBeTruthy();
   });
+
+  it("resets the emoji picker to collapsed when reopened", () => {
+    const { container, rerender } = render(
+      <TaskModal open onClose={() => {}} familyMembers={members} onSave={() => {}} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose emoji" }));
+    expect(container.querySelector("#emoji-picker-panel")).toBeTruthy();
+
+    rerender(<TaskModal open={false} onClose={() => {}} familyMembers={members} onSave={() => {}} />);
+    rerender(<TaskModal open onClose={() => {}} familyMembers={members} onSave={() => {}} />);
+
+    expect(container.querySelector("#emoji-picker-panel")).toBeNull();
+  });
 });

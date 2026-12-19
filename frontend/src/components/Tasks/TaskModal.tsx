@@ -56,6 +56,7 @@ export default function TaskModal({
   const formId = useId();
 
   useEffect(() => {
+    setShowEmojiPicker(false);
     if (task) {
       setTitle(task.title);
       setAssigneeId(task.assignee_id);
@@ -223,7 +224,7 @@ export default function TaskModal({
                 className="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border-2 border-skydark-border bg-skydark-surface-muted text-2xl px-2 hover:border-skydark-accent transition-colors"
                 aria-label="Choose emoji"
                 aria-expanded={showEmojiPicker}
-                aria-controls="emoji-picker-panel"
+                aria-controls={showEmojiPicker ? "emoji-picker-panel" : undefined}
               >
                 {emoji || "😀"}
               </button>

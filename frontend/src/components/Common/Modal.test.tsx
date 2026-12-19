@@ -38,4 +38,15 @@ describe("Modal close affordance", () => {
 
     expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
   });
+
+  it("center variant still renders the rightAction next to the X close button", () => {
+    render(
+      <Modal open onClose={() => {}} title="Create list" rightAction={<button type="button">Edit</button>}>
+        <p>body</p>
+      </Modal>,
+    );
+
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+  });
 });
