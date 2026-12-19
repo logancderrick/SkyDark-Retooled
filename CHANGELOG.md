@@ -2,6 +2,16 @@
 
 All notable changes to Skydark Family Calendar are documented here.
 
+## [1.0.4] - 2026-12-18
+
+- Calendar month view: never clips a chip mid-height; consistent "View all N" footer always shows the day's total event count; adjacent-month dates clearly muted
+- Calendar week view: day columns fill wide screens (no dead gap on 1080p/1920); event chips use the month-view pastel tint + colored left stripe + `time · title`, readable in light and dark
+- Add Task drawer: Title is now the first field and the emoji picker is collapsed behind a trigger; Save/Cancel/Delete actions pinned in sticky drawer footers for Task, Event, Reward and Add Profile forms
+- Centered modals (Create list, Delete list, etc.) now use an X close button instead of a back arrow; modal `rightAction` preserved
+- Phone layout: compact single-row header, demo chip moved into an in-flow bar, horizontally scrollable weather forecast strip, bottom clearance so the FAB no longer covers calendar cells, task delete, or reward actions
+- HA sidebar toggle only renders inside a Home Assistant iframe and is hidden on phones
+- Tests: new Modal, TaskModal, Header, hideHaChrome and MonthView regression tests
+
 ## [1.0.3] - 2026-12-18
 
 - Calendar weather hero: new ultra-wide cover artwork (`weather-hero-bg.webp`, 1920x195) — one continuous sunset-lake painting with the whole family and all pets in a row on the right (generated with meta/muse-image-2 via OpenRouter using the original painting as reference), open lake and sun behind the weather text on the left; no collage seam, everyone fully visible
