@@ -8,20 +8,6 @@ import { buildDemoSkydarkState } from "../../dev/demoSkydarkData";
 import type { SkydarkDataState } from "../../hooks/useSkydarkData";
 import Header from "./Header";
 
-const hideChrome = vi.hoisted(() => ({
-  inIframe: false,
-  hidden: false,
-  toggle: vi.fn(),
-  onStateChange: vi.fn(() => () => {}),
-}));
-
-vi.mock("../../lib/hideHaChrome", () => ({
-  isInHaIframe: () => hideChrome.inIframe,
-  isHaChromeHidden: () => hideChrome.hidden,
-  toggleHaChrome: hideChrome.toggle,
-  onHaChromeStateChange: hideChrome.onStateChange,
-}));
-
 function renderHeader() {
   const data: SkydarkDataState = buildDemoSkydarkState();
   const value = {
@@ -41,9 +27,23 @@ function renderHeader() {
   );
 }
 
+/** Simulate an iframe by making `window.self !== window.top`; add the HA root
+ *  so the real `isInHaIframe()` helper reports a same-origin HA parent. */
+function withHaIframe(fn: () => void) {
+  const selfDescriptor = Object.getOwnPropertyDescriptor(window, "self");
+  const ha = document.createElement("home-assistant");
+  document.body.appendChild(ha);
+  Object.defineProperty(window, "self", { value: {}, configurable: true });
+  try {
+    fn();
+  } finally {
+    if (selfDescriptor) Object.defineProperty(window, "self", selfDescriptor);
+    ha.remove();
+  }
+}
+
 describe("Header HA sidebar/header toggle", () => {
   it("does not render the HA chrome toggle outside an HA iframe", () => {
-    hideChrome.inIframe = false;
     renderHeader();
 
     expect(
@@ -51,12 +51,13 @@ describe("Header HA sidebar/header toggle", () => {
     ).toBeNull();
   });
 
-  it("renders the HA chrome toggle when embedded in an HA iframe", () => {
-    hideChrome.inIframe = true;
-    renderHeader();
-
-    expect(
-      screen.getByRole("button", { name: /Home Assistant sidebar/ }),
-    ).toBeDefined();
+  it("renders the HA chrome toggle in an HA iframe and hides it on phone", () => {
+    withHaIframe(() => {
+      renderHeader();
+      const toggle = screen.getByRole("button", {
+        name: /Home Assistant sidebar/,
+      });
+      expect(toggle.className).toContain("phone:hidden");
+    });
   });
 });
