@@ -50,6 +50,15 @@ export function isHaChromeHidden(): boolean {
   return _hidden;
 }
 
+/** True when this app is embedded as an iframe inside Home Assistant. */
+export function isInHaIframe(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return false;
+  }
+}
+
 // ── Shadow root helpers ───────────────────────────────────────────────────────
 
 function getHaMainShadow(): ShadowRoot | null {
