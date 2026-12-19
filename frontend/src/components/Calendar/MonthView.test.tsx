@@ -110,4 +110,21 @@ describe("MonthView", () => {
       restore();
     }
   });
+
+  it("never clips a chip on a non-busy day when events don't all fit", () => {
+    // Three events on a day that only has room for two chips (viewport 90 -> content 84).
+    const restore = stubChipViewportHeight(90);
+    try {
+      render(<MonthView currentDate={new Date(2026, 5, 10)} events={makeEvents("2026-06-10", 3)} familyMembers={members} />);
+      // The first two chips fit; the third is suppressed behind "View all 3".
+      expect(screen.getAllByRole("button", { name: /^Event 1, 9:00 AM/ })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: /^Event 2, 10:00 AM/ })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: /^Event 3, 11:00 AM/ })).toBeNull();
+      // The footer's rendered label shows the day's total (3), not the hidden count.
+      expect(screen.getByText("View all 3")).toBeDefined();
+      expect(screen.getByRole("button", { name: /Show all 3 events/i })).toBeDefined();
+    } finally {
+      restore();
+    }
+  });
 });
