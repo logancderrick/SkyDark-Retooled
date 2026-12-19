@@ -106,21 +106,22 @@ function MonthDayCell({
 
   // A chip is a 36px visual target (44px hit area via data-compact). It may only
   // render when it fits fully inside the scroll viewport above the "View all N"
-  // row, so it can never paint (or scroll) under that row.
+  // row, so it can never paint (or scroll) under that row. This applies to every
+  // day — a 3-event day must not render a clipped third chip either.
   const chipContentH = chipViewportH - CHIP_LIST_PAD_BOTTOM;
-  const roomForChipWithViewAll = chipViewportH > 0 && chipContentH >= CHIP_MIN_H + 2;
-  const maxChipsThatFit = roomForChipWithViewAll
+  const roomForChip = chipViewportH > 0 && chipContentH >= CHIP_MIN_H;
+  const maxChipsThatFit = roomForChip
     ? Math.max(1, Math.floor((chipContentH + CHIP_GAP) / (CHIP_MIN_H + CHIP_GAP)))
     : 0;
-  // Busy days (>MAX_PREVIEW_EVENTS) show at least one chip whenever the cell has
-  // room for one above the "View all N" row, up to MAX_PREVIEW_EVENTS.
-  const busyDay = dayEvents.length > MAX_PREVIEW_EVENTS;
-  const visibleEvents = busyDay
-    ? roomForChipWithViewAll
-      ? dayEvents.slice(0, Math.min(maxChipsThatFit, MAX_PREVIEW_EVENTS))
-      : []
-    : dayEvents;
-  const overflowCount = busyDay ? dayEvents.length : 0;
+  // Show as many chips as fully fit (capped at MAX_PREVIEW_EVENTS); the rest stay
+  // behind the "View all N" row. The footer renders as soon as anything is hidden
+  // and the first measure runs with chipViewportH === 0, so the footer's space is
+  // reserved before we count how many chips fit — chips never paint under it.
+  const visibleEvents = dayEvents.slice(
+    0,
+    Math.min(dayEvents.length, MAX_PREVIEW_EVENTS, maxChipsThatFit),
+  );
+  const overflowCount = dayEvents.length - visibleEvents.length;
   const isCurrentMonth = isSameMonth(d, focusMonth);
   const today = isToday(d);
   const isWeekend = d.getDay() === 0 || d.getDay() === 6;
@@ -136,7 +137,7 @@ function MonthDayCell({
           : isWeekend
             ? "border-skydark-border bg-skydark-surface-muted/50"
             : "border-skydark-border bg-skydark-surface"
-      } ${isCurrentMonth ? "" : "opacity-65"}`}
+      } ${isCurrentMonth ? "" : "opacity-50"}`}
     >
       {/* Day header: date button adds an event; inline count opens the day panel */}
       <div className="flex shrink-0 items-center justify-between gap-1 px-1.5 pb-1 pt-1.5">
@@ -348,7 +349,7 @@ export default function MonthView({
                     : isWeekend
                       ? "border-skydark-border bg-skydark-surface-muted/50"
                       : "border-skydark-border bg-skydark-surface"
-                } ${isCurrentMonth ? "" : "opacity-65"}`}
+                } ${isCurrentMonth ? "" : "opacity-50"}`}
               >
                 <span
                   className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${

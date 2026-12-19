@@ -9,7 +9,7 @@ import {
 } from "date-fns";
 import type { CalendarEvent } from "../../types/calendar";
 import type { FamilyMember } from "../../types/calendar";
-import { getEventColorStyleForDisplay } from "./EventColorPattern";
+import { getEventColorStyleForDisplay, getEventTintStyleForDisplay } from "./EventColorPattern";
 import { isAllDayEvent } from "./calendarScrollUtils";
 
 interface WeekViewProps {
@@ -81,7 +81,7 @@ const WeekView = forwardRef<WeekViewRef, WeekViewProps>(function WeekView(
             <div
               key={d.toISOString()}
               ref={today ? todayColRef : undefined}
-              className={`flex min-w-[7.5rem] max-w-[11rem] flex-1 flex-col border border-skydark-border bg-skydark-surface ${
+              className={`flex min-w-[7.5rem] flex-1 flex-col border border-skydark-border bg-skydark-surface ${
                 today ? "ring-2 ring-skydark-accent/50" : ""
               }`}
             >
@@ -103,7 +103,12 @@ const WeekView = forwardRef<WeekViewRef, WeekViewProps>(function WeekView(
                 {allDayEvents.length > 0 && (
                   <div className="mb-2 space-y-1">
                     {allDayEvents.map((event) => {
-                      const { style: colorStyle, borderColor } = getEventColorStyleForDisplay(
+                      const tint = getEventTintStyleForDisplay(
+                        event,
+                        familyMembers,
+                        remoteCalendarColors
+                      );
+                      const { borderColor } = getEventColorStyleForDisplay(
                         event,
                         familyMembers,
                         remoteCalendarColors
@@ -113,11 +118,11 @@ const WeekView = forwardRef<WeekViewRef, WeekViewProps>(function WeekView(
                           key={event.id}
                           type="button"
                           onClick={() => onEventClick?.(event)}
-                          className="w-full rounded-md border border-skydark-border px-1.5 py-1 text-left text-[11px] font-medium leading-tight"
-                          style={{ ...colorStyle, borderLeft: `3px solid ${borderColor}` }}
+                          className="w-full rounded-md border border-skydark-border/60 px-1.5 py-1 text-left text-[11px] font-medium leading-tight transition-colors hover:bg-skydark-surface-hover"
+                          style={{ ...tint, borderLeft: `4px solid ${borderColor}` }}
                         >
                           <span className="text-skydark-text-secondary">All day · </span>
-                          {event.title}
+                          <span className="text-skydark-text">{event.title}</span>
                         </button>
                       );
                     })}
@@ -125,23 +130,31 @@ const WeekView = forwardRef<WeekViewRef, WeekViewProps>(function WeekView(
                 )}
                 <div className="space-y-1.5">
                   {timedEvents.map((event) => {
-                    const { style: colorStyle, borderColor } = getEventColorStyleForDisplay(
+                    const tint = getEventTintStyleForDisplay(
                       event,
                       familyMembers,
                       remoteCalendarColors
                     );
+                    const { borderColor } = getEventColorStyleForDisplay(
+                      event,
+                      familyMembers,
+                      remoteCalendarColors
+                    );
+                    const timeLabel = formatEventTime(event.start_time);
                     return (
                       <button
                         key={event.id}
                         type="button"
                         onClick={() => onEventClick?.(event)}
-                        className="w-full rounded-md px-1.5 py-1.5 text-left text-xs font-medium leading-snug"
-                        style={{ ...colorStyle, borderLeft: `3px solid ${borderColor}` }}
+                        className="w-full rounded-md border border-skydark-border/60 px-1.5 py-1.5 text-left text-xs font-medium leading-snug transition-colors hover:bg-skydark-surface-hover"
+                        style={{ ...tint, borderLeft: `4px solid ${borderColor}` }}
                       >
-                        <div className="text-[10px] font-normal text-skydark-text-secondary">
-                          {formatEventTime(event.start_time)}
-                        </div>
-                        <div className="line-clamp-3 text-skydark-text">{event.title}</div>
+                        <span className="line-clamp-3">
+                          <span className="tabular-nums text-skydark-text-secondary">
+                            {timeLabel} ·{" "}
+                          </span>
+                          <span className="text-skydark-text">{event.title}</span>
+                        </span>
                       </button>
                     );
                   })}
