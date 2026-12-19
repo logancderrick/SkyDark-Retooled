@@ -38,8 +38,10 @@ regenerate it, never edit), `HANDOFF.md` (untracked scratch).
 - Touch targets >= 44px; check phone (390x844), desktop and TV sizes (visual-check skill, `npm run dev:demo`).
 
 ## Git / deploy workflow
-- Global Git rules apply: feature branch from `main`, merge `--no-ff` when asked. `main` is what HACS installs from
-  once a release is tagged; bump `manifest.json` + CHANGELOG and tag only when asked.
+- Flow: feature branch from `main` -> merge `--no-ff` into `test` -> checks on `test` (tsc -b, vitest, `npm run build`)
+  -> promote `test` to `main` only with the user's yes -> merge `main` back into `test`.
+- `main` is what HACS installs from once a release is tagged; bump `manifest.json` + CHANGELOG and tag only when
+  asked. Deploying to HA = tag + HACS update + `ha core restart` (log it in unraid_admin/ops-log.md).
 - HA access goes through the Unraid host (read /workspace/projects/unraid_admin/AGENTS.md first);
   `~/.config/ha/token` is stale (401).
 
