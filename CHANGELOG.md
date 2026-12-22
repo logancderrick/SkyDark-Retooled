@@ -2,6 +2,11 @@
 
 All notable changes to Skydark Family Calendar are documented here.
 
+## [1.0.5] - 2026-12-22
+
+- Panel frontend: Vite now emits a content-hashed entry (`assets/main-<hash>.js`) instead of the stable `assets/main.js`, so browsers holding an old cached bundle pick up the new UI after a normal refresh instead of needing a cache clear
+- Tests: new `panelAssets.test.ts` checks the committed `www/index.html` references the hashed entry and that every referenced asset exists
+
 ## [1.0.4] - 2026-12-18
 
 - Calendar month view: never clips a chip mid-height; consistent "View all N" footer always shows the day's total event count; adjacent-month dates clearly muted
