@@ -54,10 +54,12 @@ export default defineConfig(({ mode, command }) => {
           main: resolve(__dirname, "index.html"),
         },
         output: {
-          // Stable entry name — index.html is served no-cache by the Python backend
-          // so a stable main.js never causes stale-reference 404s after HACS updates.
-          // Lazy chunks remain content-hashed for efficient browser caching.
-          entryFileNames: "assets/main.js",
+          // Content-hash every emitted asset, including the entry. A stable
+          // `assets/main.js` is served without Cache-Control, so browsers keep
+          // running the stale cached copy after an update even on refresh or
+          // restart. index.html is served no-store by the Python backend, so it
+          // always points at the current hashed entry.
+          entryFileNames: "assets/[name]-[hash].js",
           chunkFileNames: "assets/[name]-[hash].js",
           assetFileNames: "assets/[name]-[hash][extname]",
         },
